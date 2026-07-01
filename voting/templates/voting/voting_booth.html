@@ -1,0 +1,46 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Bilik Suara Digital - SIPOTING{% endblock %}
+
+{% block content %}
+<div class="animated" style="max-width: 450px; margin: 4rem auto;">
+    
+    <div class="card" style="border-color: rgba(99, 102, 241, 0.4); box-shadow: 0 0 25px rgba(99, 102, 241, 0.1);">
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <div style="font-size: 3rem; margin-bottom: 1rem;">🗳️</div>
+            <h2 style="font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em;">Bilik Suara Digital</h2>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.25rem;">
+                Masukkan kode token sekali pakai Anda untuk memulai pemungutan suara.
+            </p>
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label class="form-label" style="text-align: center; font-weight: 600;" for="token_code">Kode Token Pemilih</label>
+                <input type="text" 
+                       name="token_code" 
+                       id="token_code" 
+                       class="form-input" 
+                       placeholder="Contoh: A1B2C3D4" 
+                       style="text-align: center; font-size: 1.5rem; letter-spacing: 0.1em; font-family: monospace; font-weight: bold; text-transform: uppercase; padding: 0.85rem;" 
+                       required 
+                       autocomplete="off"
+                       autofocus>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 1rem; font-size: 1.1rem;">
+                🔓 Buka Surat Suara
+            </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 1.25rem;">
+            <a href="{% url 'home' %}" style="color: var(--text-muted); font-size: 0.875rem;">
+                ← Kembali ke Beranda
+            </a>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

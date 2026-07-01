@@ -1,0 +1,176 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Surat Suara Digital - SIPOTING{% endblock %}
+
+{% block extra_head %}
+<style>
+    /* Prevent accidental clicks or exit from booth */
+    .navbar, footer {
+        display: none !important;
+    }
+    body {
+        background-image: radial-gradient(at 50% 50%, rgba(99, 102, 241, 0.1) 0px, transparent 80%);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="animated" style="margin-bottom: 2rem;">
+    
+    <!-- Ballot Header -->
+    <div style="text-align: center; margin-bottom: 3rem;">
+        <div style="font-size: 0.8rem; color: var(--color-primary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.25rem;">KOMISI PEMILIHAN UMUM (KPU)</div>
+        <h1 style="font-size: 2.25rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.5rem;">SURAT SUARA ELEKTRONIK</h1>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; max-width: 600px; margin: 0 auto;">
+            Pilihlah salah satu kandidat dengan menekan tombol **Pilih** di bawah foto kandidat.
+        </p>
+        
+        <div style="display: flex; justify-content: center; gap: 1rem; margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);">
+            <span>🎟️ Token Aktif: <strong style="color: var(--text-secondary); font-family: monospace;">{{ token.code }}</strong></span>
+            <span>•</span>
+            <span>⏳ Sisa waktu sesi: <strong style="color: var(--color-warning);" id="booth-timer">00:00</strong></span>
+        </div>
+    </div>
+
+    <!-- Candidate ballot list grid -->
+    <div class="grid-cols-2">
+        {% for candidate in candidates %}
+            <div class="card candidate-card animated" style="animation-delay: {{ forloop.counter0|add:1 }}00ms;">
+                
+                <div>
+                    <!-- Ballot Number -->
+                    <div class="candidate-number">
+                        {{ candidate.nomor_urut }}
+                    </div>
+
+                    <!-- Photo -->
+                    <div class="candidate-img-container" style="width: 160px; height: 160px;">
+                        {% if candidate.user.photo %}
+                            <img src="{{ candidate.user.photo.url }}" class="candidate-img" alt="Foto Kandidat">
+                        {% else %}
+                            <div class="candidate-img-placeholder">👤</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Name -->
+                    <div class="candidate-info">
+                        <h3>{{ candidate.user.nama_lengkap }}</h3>
+                        <p style="font-size: 0.85rem; color: var(--color-primary); font-weight: 500; margin-bottom: 1rem;">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
+                        <p class="candidate-desc">{{ candidate.deskripsi }}</p>
+                    </div>
+
+                    <!-- Visi Misi Accordion / Toggle -->
+                    <details style="text-align: left; margin-bottom: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+                        <summary style="font-size: 0.85rem; font-weight: 600; color: var(--color-primary); cursor: pointer; user-select: none;">
+                            📖 Lihat Visi & Misi Kandidat
+                        </summary>
+                        <div class="visi-misi-section">
+                            <h4 class="visi-misi-title">Visi</h4>
+                            <p class="visi-misi-content">{{ candidate.visi }}</p>
+                            
+                            <h4 class="visi-misi-title">Misi</h4>
+                            <p class="visi-misi-content">{{ candidate.misi }}</p>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- Select Action Button -->
+                <button type="button" class="btn btn-primary" style="width: 100%; border-radius: 0.75rem;" 
+                        onclick="confirmVote('{{ candidate.id }}', '{{ candidate.user.nama_lengkap }}', '{{ candidate.nomor_urut }}')">
+                    🗳️ PILIH KANDIDAT NO. {{ candidate.nomor_urut }}
+                </button>
+            </div>
+        {% empty %}
+            <div class="card" style="grid-column: span 2; text-align: center; padding: 3rem;">
+                <p style="color: var(--text-muted);">Belum ada kandidat terdaftar di sistem pemilu.</p>
+            </div>
+        {% endfor %}
+    </div>
+
+</div>
+
+<!-- Hidden POST form for voting submission -->
+<form id="vote-form" method="POST" action="{% url 'booth_vote' %}">
+    {% csrf_token %}
+    <input type="hidden" name="candidate_id" id="selected-candidate-id">
+</form>
+
+<!-- Confirmation Modal Overlay -->
+<div class="modal-overlay" id="confirm-modal">
+    <div class="modal-content" style="border-color: var(--color-primary);">
+        <div style="font-size: 3rem; margin-bottom: 1rem;">⚖️</div>
+        <h3 class="modal-title">Konfirmasi Pilihan Suara</h3>
+        <p class="modal-text">
+            Apakah Anda sepenuhnya yakin dengan pilihan Anda? Suara Anda akan disimpan secara rahasia dan token Anda akan kedaluwarsa setelah tombol Ya ditekan.
+        </p>
+
+        <!-- Candidate Preview Selection -->
+        <div style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: 0.75rem; padding: 1rem; margin-bottom: 2rem;">
+            <div style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; margin-bottom: 0.25rem;">Pilihan Anda:</div>
+            <div style="font-size: 1.25rem; font-weight: 800; color: var(--text-primary);" id="modal-candidate-display">Nama Kandidat</div>
+            <span class="badge badge-voted" style="margin-top: 0.5rem; font-size: 0.8rem;" id="modal-number-display">Nomor Urut 1</span>
+        </div>
+
+        <div class="modal-buttons">
+            <button type="button" class="btn btn-success" onclick="submitVote()" style="flex-grow: 1;">
+                ✓ Ya, Saya Yakin
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal()" style="flex-grow: 1;">
+                Batal
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    var selectedId = null;
+
+    function confirmVote(id, name, number) {
+        selectedId = id;
+        document.getElementById('selected-candidate-id').value = id;
+        document.getElementById('modal-candidate-display').textContent = name;
+        document.getElementById('modal-number-display').textContent = "Nomor Urut " + number;
+        
+        // Show Modal
+        document.getElementById('confirm-modal').classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('confirm-modal').classList.remove('active');
+    }
+
+    function submitVote() {
+        if (selectedId) {
+            document.getElementById('vote-form').submit();
+        }
+    }
+
+    // Countdown timer for booth session (sync with backend expiry)
+    var secondsRemaining = parseInt("{{ token.time_remaining_seconds }}");
+    var timerDisplay = document.getElementById('booth-timer');
+
+    function updateTimer() {
+        if (secondsRemaining <= 0) {
+            alert("Sesi pemungutan suara Anda telah kedaluwarsa. Silakan melapor ke panitia untuk token baru.");
+            window.location.href = "{% url 'voting_booth' %}?reset=true";
+            return;
+        }
+
+        var minutes = Math.floor(secondsRemaining / 60);
+        var seconds = secondsRemaining % 60;
+        
+        var strMinutes = minutes < 10 ? "0" + minutes : minutes;
+        var strSeconds = seconds < 10 ? "0" + seconds : seconds;
+
+        timerDisplay.textContent = strMinutes + ":" + strSeconds;
+        secondsRemaining--;
+        setTimeout(updateTimer, 1000);
+    }
+
+    if (secondsRemaining > 0) {
+        updateTimer();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sipoting - KPU RI{% endblock %}</title>
+    <!-- Google Font Inter -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+    <!-- Header Navbar -->
+    <nav class="navbar no-print">
+        <a href="{% url 'home' %}" class="nav-brand">
+            🗳️ SIPOTING <span>| KPU LUBERJURDIL</span>
+        </a>
+        <div class="nav-links">
+            <a href="{% url 'home' %}" class="nav-item">Beranda</a>
+            <a href="{% url 'voting_booth' %}" class="nav-item">Bilik Suara</a>
+            <a href="{% url 'results_view' %}" class="nav-item">Hasil Pemilu</a>
+            
+            {% if user.is_authenticated %}
+                {% if user.role == 'committee' or user.role == 'admin' or user.is_superuser %}
+                    <a href="{% url 'committee_dashboard' %}" class="nav-item" style="color: var(--color-success);">Dashboard Panitia</a>
+                {% elif user.role == 'candidate' %}
+                    <a href="{% url 'profile_candidate' %}" class="nav-item" style="color: var(--color-primary);">Profil Kandidat</a>
+                {% elif user.role == 'voter' %}
+                    <a href="{% url 'profile_voter' %}" class="nav-item" style="color: var(--color-primary);">Profil Pemilih</a>
+                {% endif %}
+                <span class="nav-item" style="color: var(--text-muted);">Hai, {{ user.nama_lengkap|default:user.username }}</span>
+                <a href="{% url 'logout' %}" class="btn btn-secondary btn-sm">Keluar</a>
+            {% else %}
+                <a href="{% url 'login' %}" class="btn btn-primary btn-sm">Masuk</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="container">
+        <!-- Alert Messages -->
+        {% if messages %}
+            <ul class="messages no-print">
+                {% for message in messages %}
+                    <li class="alert alert-{{ message.tags }} animated">
+                        {% if message.tags == 'success' %}
+                            ✅
+                        {% elif message.tags == 'error' %}
+                            ❌
+                        {% else %}
+                            ℹ️
+                        {% endif %}
+                        {{ message }}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="no-print">
+        <p>© 2026 Komisi Pemilihan Umum (KPU). Menyelenggarakan Pemilu LUBER JURDIL secara transparan dan terpercaya.</p>
+    </footer>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

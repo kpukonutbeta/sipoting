@@ -1,0 +1,329 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Dashboard Panitia - SIPOTING{% endblock %}
+
+{% block content %}
+<div class="animated">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="font-size: 2rem; font-weight: 800; letter-spacing: -0.02em;">Dashboard Panitia Penyelenggara</h1>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">Selamat bertugas, {{ user.nama_lengkap|default:user.username }}. Jaga integritas pemilu!</p>
+        </div>
+        <div style="display: flex; gap: 0.75rem;">
+            <a href="{% url 'committee_register_voter' %}" class="btn btn-secondary btn-sm">
+                ➕ Pemilih Baru
+            </a>
+            <a href="{% url 'committee_register_candidate' %}" class="btn btn-secondary btn-sm">
+                ➕ Kandidat Baru
+            </a>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs-nav">
+        <a href="?tab=presence" class="tab-link {% if active_tab == 'presence' %}active{% endif %}">👥 Registrasi Kehadiran</a>
+        <a href="?tab=token" class="tab-link {% if active_tab == 'token' %}active{% endif %}">🎟️ Pembagian Token</a>
+        <a href="?tab=monitor" class="tab-link {% if active_tab == 'monitor' %}active{% endif %}">⚖️ Monitor & Rekonsiliasi</a>
+        <a href="?tab=results" class="tab-link {% if active_tab == 'results' %}active{% endif %}">📊 Hasil & Publikasi</a>
+    </div>
+
+    <!-- TAB 1: REGISTRASI KEHADIRAN -->
+    {% if active_tab == 'presence' %}
+    <div class="card">
+        <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem;">Registrasi Kehadiran Pemilih di TPS</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Cari pemilih berdasarkan NIK atau Nama, lalu tandai kehadiran mereka ketika mereka tiba di lokasi TPS.
+        </p>
+
+        <!-- Search Bar -->
+        <form method="GET" class="search-container">
+            <input type="hidden" name="tab" value="presence">
+            <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, Username, atau Nama Pemilih..." value="{{ voter_query }}">
+            <button type="submit" class="btn btn-primary">🔍 Cari</button>
+            {% if voter_query %}
+                <a href="?tab=presence" class="btn btn-secondary">Reset</a>
+            {% endif %}
+        </form>
+
+        <!-- Voters Table -->
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>NIK</th>
+                        <th>Nama Pemilih</th>
+                        <th>Status Pemilih</th>
+                        <th style="text-align: right;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for voter in voters_list %}
+                        <tr>
+                            <td style="font-family: monospace; font-weight: 600;">{{ voter.nomor_identitas|default:"-" }}</td>
+                            <td>
+                                <div style="font-weight: 600;">{{ voter.user.nama_lengkap|default:voter.user.username }}</div>
+                                <div style="font-size: 0.8rem; color: var(--text-muted);">@{{ voter.user.username }} | {{ voter.user.email }}</div>
+                            </td>
+                            <td>
+                                <span class="badge badge-{{ voter.status_pemilih }}">
+                                    {{ voter.get_status_pemilih_display }}
+                                </span>
+                            </td>
+                            <td style="text-align: right;">
+                                {% if voter.status_pemilih == 'registered' %}
+                                    <a href="{% url 'mark_present' voter.id %}" class="btn btn-success btn-sm">
+                                        👋 Tandai Hadir
+                                    </a>
+                                {% else %}
+                                    <span style="color: var(--text-muted); font-size: 0.85rem;">Terdaftar di TPS</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                Tidak ada data pemilih ditemukan.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- TAB 2: PEMBAGIAN TOKEN -->
+    {% if active_tab == 'token' %}
+    <div class="card">
+        <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem;">Antrean Token Pemilih</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Daftar pemilih yang sudah hadir di TPS dan sedang mengantre. Panggil pemilih lalu buatkan token sekali pakai untuk mencoblos di bilik suara.
+        </p>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nama Pemilih</th>
+                        <th>NIK</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for voter in present_voters %}
+                        <tr>
+                            <td>
+                                <div style="font-weight: 600;">{{ voter.user.nama_lengkap|default:voter.user.username }}</div>
+                                <div style="font-size: 0.8rem; color: var(--text-muted);">@{{ voter.user.username }}</div>
+                            </td>
+                            <td style="font-family: monospace;">{{ voter.nomor_identitas }}</td>
+                            <td>
+                                <span class="badge badge-present">Hadir (Mengantre)</span>
+                            </td>
+                            <td style="text-align: right;">
+                                <a href="{% url 'generate_token' voter.id %}" class="btn btn-primary btn-sm">
+                                    🎟️ Generate Token
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                Saat ini tidak ada pemilih dalam antrean (semua pemilih terdaftar belum ditandai Hadir, atau sudah diberi token).
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- TAB 3: REKONSILIASI & MONITOR -->
+    {% if active_tab == 'monitor' %}
+    <div class="card" style="margin-bottom: 2rem;">
+        <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1.5rem;">⚖️ Validasi Integritas Data TPS (Jujur & Adil)</h3>
+        
+        <div class="grid-cols-3" style="margin-bottom: 1.5rem;">
+            
+            <div style="background: rgba(15, 23, 42, 0.4); padding: 1.25rem; border-radius: 0.75rem; border: 1px solid var(--border-color); text-align: center;">
+                <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Pemilih Masuk TPS (Hadir/Token/Memilih)</div>
+                <div style="font-size: 2.25rem; font-weight: 800; color: var(--color-primary);">{{ tps_registered_voters }}</div>
+            </div>
+
+            <div style="background: rgba(15, 23, 42, 0.4); padding: 1.25rem; border-radius: 0.75rem; border: 1px solid var(--border-color); text-align: center;">
+                <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Token Sekali Pakai Terpakai</div>
+                <div style="font-size: 2.25rem; font-weight: 800; color: var(--color-primary);">{{ used_tokens_count }}</div>
+            </div>
+
+            <div style="background: rgba(15, 23, 42, 0.4); padding: 1.25rem; border-radius: 0.75rem; border: 1px solid var(--border-color); text-align: center;">
+                <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Total Suara Anonim Masuk</div>
+                <div style="font-size: 2.25rem; font-weight: 800; color: var(--color-primary);">{{ total_votes_count }}</div>
+            </div>
+
+        </div>
+
+        {% if integrity_ok %}
+            <div class="alert alert-success" style="justify-content: center; font-size: 1rem; padding: 1rem;">
+                🛡️ Rekonsiliasi Data Sukses: Jumlah Pemilih Hadir = Token Terpakai = Total Suara Terhitung. Data KPU Konsisten & Akurat.
+            </div>
+        {% else %}
+            <div class="alert alert-warning" style="justify-content: center; font-size: 1rem; padding: 1rem;">
+                ⚠️ Peringatan: Terdapat ketidakcocokan jumlah data. Periksa token aktif yang belum digunakan atau hubungi administrator.
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Active Token / Deregistration Table -->
+    <div class="card">
+        <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem;">Monitoring Status Token & De-registrasi</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Daftar pemilih yang sudah mendapatkan token atau sudah selesai memilih. Anda dapat menderegisrasikan pemilih secara manual jika terjadi kendala teknis.
+        </p>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pemilih</th>
+                        <th>NIK</th>
+                        <th>Status Pemilih</th>
+                        <th>Token Status</th>
+                        <th style="text-align: right;">Aksi Rekonsiliasi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for voter in voters_list %}
+                        {% if voter.status_pemilih == 'token_given' or voter.status_pemilih == 'voted' %}
+                            <tr>
+                                <td>
+                                    <div style="font-weight: 600;">{{ voter.user.nama_lengkap|default:voter.user.username }}</div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">@{{ voter.user.username }}</div>
+                                </td>
+                                <td style="font-family: monospace;">{{ voter.nomor_identitas }}</td>
+                                <td>
+                                    <span class="badge badge-{{ voter.status_pemilih }}">
+                                        {{ voter.get_status_pemilih_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if voter.status_pemilih == 'voted' %}
+                                        <span style="color: var(--color-success); font-weight: 500;">Closed (Used)</span>
+                                    {% else %}
+                                        <span style="color: var(--color-warning); font-weight: 500;">Active (Waiting)</span>
+                                    {% endif %}
+                                </td>
+                                <td style="text-align: right; display: flex; justify-content: flex-end; gap: 0.5rem;">
+                                    {% if voter.status_pemilih == 'token_given' %}
+                                        <a href="{% url 'deregister_voter' voter.id %}" class="btn btn-success btn-sm">
+                                            ✓ De-registrasi (Selesai)
+                                        </a>
+                                        <a href="{% url 'reset_voter_status' voter.id %}" class="btn btn-danger btn-sm" onclick="return confirm('Apakah Anda yakin ingin mereset kehadiran pemilih ini? Sesi token mereka saat ini akan dinonaktifkan.');">
+                                            🔄 Reset
+                                        </a>
+                                    {% else %}
+                                        <span style="color: var(--text-muted); font-size: 0.85rem; padding: 0.4rem 0.8rem;">Selesai (No action needed)</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- TAB 4: HASIL & PUBLIKASI -->
+    {% if active_tab == 'results' %}
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem;">
+            <div>
+                <h3 style="font-size: 1.25rem; font-weight: 700;">Perolehan Suara Sementara (Real Count)</h3>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.25rem;">
+                    Hasil perolehan suara yang masuk di database SQLite.
+                </p>
+            </div>
+            
+            {% if not config.is_published %}
+                <form method="POST" action="{% url 'publish_results' %}" onsubmit="return confirm('Apakah Anda yakin semua suara sudah masuk dan ingin mempublikasikan hasil pemilu untuk publik? Tindakan ini tidak dapat dibatalkan.');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success">
+                        📢 Publikasikan Hasil Pemilu
+                    </button>
+                </form>
+            {% else %}
+                <span class="badge badge-voted" style="font-size: 0.9rem; padding: 0.5rem 1rem;">✓ Hasil Sudah Dipublikasikan</span>
+            {% endif %}
+        </div>
+
+        <div class="grid-cols-2" style="margin-bottom: 2rem;">
+            <!-- Votes Table -->
+            <div style="border: 1px solid var(--border-color); border-radius: 0.75rem; overflow: hidden;">
+                <table style="width: 100%;">
+                    <thead>
+                        <tr style="background: rgba(15, 23, 42, 0.4);">
+                            <th style="padding: 0.75rem 1rem;">No. Urut</th>
+                            <th style="padding: 0.75rem 1rem;">Kandidat</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right;">Total Suara</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for candidate in candidates %}
+                            <tr>
+                                <td style="padding: 0.75rem 1rem; font-weight: 700; text-align: center;">{{ candidate.nomor_urut }}</td>
+                                <td style="padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.75rem;">
+                                    <div style="width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: #334155;">
+                                        {% if candidate.user.photo %}
+                                            <img src="{{ candidate.user.photo.url }}" style="width:100%; height:100%; object-fit:cover;">
+                                        {% else %}
+                                            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size: 0.9rem;">👤</div>
+                                        {% endif %}
+                                    </div>
+                                    <div style="font-weight: 600;">{{ candidate.user.nama_lengkap }}</div>
+                                </td>
+                                <td style="padding: 0.75rem 1rem; text-align: right; font-weight: 700; font-size: 1.1rem; color: var(--color-primary);">
+                                    {{ candidate.vote_count }} Suara
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Winner Preview Card -->
+            <div class="card" style="background: rgba(99, 102, 241, 0.05); border-color: rgba(99, 102, 241, 0.2); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+                {% if winner %}
+                    <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">👑</div>
+                    <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 0.5rem;">Kandidat Terpilih (Suara Terbanyak)</div>
+                    
+                    <div style="width: 90px; height: 90px; border-radius: 50%; overflow: hidden; border: 3px solid var(--color-primary); margin-bottom: 1rem; background: #334155;">
+                        {% if winner.user.photo %}
+                            <img src="{{ winner.user.photo.url }}" style="width:100%; height:100%; object-fit:cover;">
+                        {% else %}
+                            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:1.5rem;">👤</div>
+                        {% endif %}
+                    </div>
+                    
+                    <h4 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;">{{ winner.user.nama_lengkap }}</h4>
+                    <span class="badge badge-voted" style="font-size: 0.85rem; padding: 0.35rem 0.75rem;">
+                        No. Urut {{ winner.nomor_urut }} - {{ winner.vote_count }} Suara
+                    </span>
+                {% else %}
+                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">🗳️</div>
+                    <div style="color: var(--text-muted);">Belum ada suara masuk.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div style="text-align: center; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+            <a href="{% url 'results_view' %}" class="btn btn-primary">
+                📊 Tampilkan Halaman Hasil Publik Lengkap
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

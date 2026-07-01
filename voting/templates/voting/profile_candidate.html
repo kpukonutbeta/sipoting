@@ -1,0 +1,69 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Profil Kandidat - SIPOTING{% endblock %}
+
+{% block content %}
+<div class="grid-cols-3 animated">
+    
+    <!-- Candidate Card Preview -->
+    <div class="card" style="grid-column: span 1; text-align: center;">
+        <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1.5rem;">Pratinjau Surat Suara</h3>
+        
+        <div class="candidate-card" style="background: rgba(15, 23, 42, 0.3); padding: 1.5rem; border-radius: 1rem; border: 1px solid var(--border-color);">
+            <div class="candidate-number">
+                {{ profile.nomor_urut|default:"-" }}
+            </div>
+            
+            <div class="candidate-img-container">
+                {% if profile.user.photo %}
+                    <img src="{{ profile.user.photo.url }}" class="candidate-img" alt="Foto Kandidat">
+                {% else %}
+                    <div class="candidate-img-placeholder">👤</div>
+                {% endif %}
+            </div>
+
+            <h4 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.25rem;">
+                {{ profile.user.nama_lengkap|default:profile.user.username }}
+            </h4>
+            <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 1rem;">@{{ profile.user.username }}</p>
+            
+            <p style="color: var(--text-secondary); font-size: 0.85rem; line-height: 1.4; margin-bottom: 1rem;">
+                {{ profile.deskripsi|default:"Deskripsi profil belum ditambahkan." }}
+            </p>
+        </div>
+        
+        <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; margin-top: 1.5rem; text-align: left; background: rgba(245, 158, 11, 0.05); padding: 0.75rem; border-radius: 0.5rem; border: 1px dashed var(--color-warning);">
+            ⚠️ <strong>Perhatian:</strong> Pastikan Nomor Urut Anda sudah sesuai dengan ketetapan KPU. Hanya Panitia atau Admin yang dapat merubah Nomor Urut jika terjadi duplikasi.
+        </div>
+    </div>
+
+    <!-- Edit Profile Fields -->
+    <div class="card" style="grid-column: span 2;">
+        <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">Kelengkapan Berkas Kandidat</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Isi visi, misi, deskripsi, dan pas foto Anda untuk surat suara digital
+        </p>
+
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            {% for field in form %}
+                <div class="form-group">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}
+                        <div style="color: var(--color-danger); font-size: 0.8rem; margin-top: 0.25rem;">
+                            {{ field.errors.0 }}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+
+            <button type="submit" class="btn btn-primary" style="margin-top: 0.5rem;">
+                💾 Simpan Profil Kandidat
+            </button>
+        </form>
+    </div>
+
+</div>
+{% endblock %}

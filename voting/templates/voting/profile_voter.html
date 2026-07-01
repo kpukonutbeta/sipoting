@@ -1,0 +1,79 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Profil Pemilih - SIPOTING{% endblock %}
+
+{% block content %}
+<div class="grid-cols-3 animated">
+    
+    <!-- Status & Overview -->
+    <div class="card" style="grid-column: span 1; text-align: center; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1.5rem;">Informasi Pemilih</h3>
+            
+            <div class="candidate-img-container" style="width: 120px; height: 120px; margin-bottom: 1rem;">
+                {% if profile.user.photo %}
+                    <img src="{{ profile.user.photo.url }}" class="candidate-img" alt="Foto Pemilih">
+                {% else %}
+                    <div class="candidate-img-placeholder">👤</div>
+                {% endif %}
+            </div>
+
+            <h4 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem;">{{ profile.user.nama_lengkap|default:profile.user.username }}</h4>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">@{{ profile.user.username }}</p>
+
+            <div style="text-align: left; background: rgba(15, 23, 42, 0.4); border-radius: 0.75rem; padding: 1rem; border: 1px solid var(--border-color); margin-bottom: 1rem;">
+                <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.25rem;">Nomor Identitas (NIK)</div>
+                <div style="font-weight: 600; font-size: 0.95rem; margin-bottom: 0.75rem;">{{ profile.nomor_identitas|default:"Belum dilengkapi" }}</div>
+
+                <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.25rem;">Status Kehadiran TPS</div>
+                <div>
+                    <span class="badge badge-{{ profile.status_pemilih }}">
+                        {{ profile.get_status_pemilih_display }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 1rem;">
+            {% if profile.status_pemilih == 'registered' %}
+                💡 Tunjukkan NIK Anda kepada Panitia Registrasi di TPS untuk menandai kehadiran Anda dan mendapatkan antrean token.
+            {% elif profile.status_pemilih == 'present' %}
+                ⏳ Nama Anda telah terdaftar hadir. Silakan menunggu panitia memanggil nama Anda untuk menerima token pemungutan suara.
+            {% elif profile.status_pemilih == 'token_given' %}
+                🎟️ Token Anda sudah dicetak! Silakan menuju Bilik Suara digital dan masukkan kode token Anda untuk memilih.
+            {% elif profile.status_pemilih == 'voted' %}
+                ✅ Anda telah selesai menggunakan hak suara Anda. Terima kasih atas partisipasi Anda dalam Pemilu LUBERJURDIL.
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Edit Profile Form -->
+    <div class="card" style="grid-column: span 2;">
+        <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">Kelengkapan Profil</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Perbarui data diri Anda jika terdapat kesalahan penulisan
+        </p>
+
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            {% for field in form %}
+                <div class="form-group">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}
+                        <div style="color: var(--color-danger); font-size: 0.8rem; margin-top: 0.25rem;">
+                            {{ field.errors.0 }}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+
+            <button type="submit" class="btn btn-primary" style="margin-top: 0.5rem;">
+                💾 Simpan Perubahan
+            </button>
+        </form>
+    </div>
+
+</div>
+{% endblock %}

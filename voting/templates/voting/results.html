@@ -1,0 +1,169 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Hasil Pemilu LUBERJURDIL - SIPOTING{% endblock %}
+
+{% block content %}
+<div class="animated">
+    
+    <!-- Results Header -->
+    <div style="text-align: center; margin-bottom: 3rem;">
+        <h1 style="font-size: 2.25rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.5rem;">Hasil Pemilihan Umum</h1>
+        <p style="color: var(--text-secondary); font-size: 1rem; max-width: 600px; margin: 0 auto;">
+            Hasil rekapitulasi suara pemilu KPU RI secara transparan dan berintegritas.
+        </p>
+        
+        {% if not config.is_published and is_committee_viewer %}
+            <span class="badge badge-present" style="font-size: 0.9rem; padding: 0.5rem 1rem; margin-top: 1rem;">
+                ⚠️ TAMPILAN DRAFT (BELUM DIPUBLIKASIKAN KE PUBLIK)
+            </span>
+        {% endif %}
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="card" style="margin-bottom: 2.5rem; background: rgba(99, 102, 241, 0.02);">
+        <div class="grid-cols-2" style="align-items: center; gap: 2rem;">
+            
+            <!-- Summary Stats -->
+            <div>
+                <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">Ringkasan Suara</h2>
+                
+                <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: 0.75rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <span style="color: var(--text-secondary); font-weight: 500;">Total Suara Masuk Valid:</span>
+                    <strong style="font-size: 1.75rem; font-weight: 800; color: var(--color-primary);">{{ total_valid_votes }} Suara</strong>
+                </div>
+
+                {% if winner %}
+                    <div style="border: 1px solid rgba(16, 185, 129, 0.2); background: rgba(16, 185, 129, 0.05); padding: 1.25rem; border-radius: 0.75rem;">
+                        <div style="font-size: 0.85rem; color: var(--color-success); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">🏆 Pemenang Pemilu</div>
+                        <h3 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 0.25rem;">No. {{ winner.nomor_urut }} - {{ winner.user.nama_lengkap }}</h3>
+                        <p style="font-size: 0.9rem; color: var(--text-secondary);">
+                            Memperoleh suara terbanyak dengan total **{{ winner.vote_count }} suara**.
+                        </p>
+                    </div>
+                {% else %}
+                    <div class="alert alert-info">
+                        Belum ada data suara masuk dalam database pemilu.
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Chart Canvas -->
+            <div style="display: flex; justify-content: center; align-items: center; max-height: 280px;">
+                {% if total_valid_votes > 0 %}
+                    <canvas id="resultsChart" style="max-width: 280px; max-height: 280px;"></canvas>
+                {% else %}
+                    <div style="color: var(--text-muted); font-style: italic;">Diagram tidak tersedia (belum ada suara)</div>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Candidate Detailed Cards -->
+    <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">Perolehan Suara Tiap Kandidat</h2>
+    <div class="grid-cols-2">
+        {% for candidate in candidates %}
+            <div class="card candidate-card animated" style="animation-delay: {{ forloop.counter0 }}00ms; display: flex; flex-direction: row; text-align: left; align-items: center; gap: 1.5rem; padding: 1.5rem;">
+                
+                <!-- Candidate ballot photo & order -->
+                <div style="display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 120px;">
+                    <div class="candidate-number" style="width: 2.5rem; height: 2.5rem; font-size: 1.15rem; margin-bottom: 0.5rem;">
+                        {{ candidate.nomor_urut }}
+                    </div>
+                    <div class="candidate-img-container" style="width: 90px; height: 90px; margin-bottom: 0;">
+                        {% if candidate.user.photo %}
+                            <img src="{{ candidate.user.photo.url }}" class="candidate-img" alt="Foto Kandidat">
+                        {% else %}
+                            <div class="candidate-img-placeholder" style="font-size: 1.5rem;">👤</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Votes stats -->
+                <div style="flex-grow: 1;">
+                    <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;">{{ candidate.user.nama_lengkap }}</h3>
+                    <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
+                    
+                    <div style="font-size: 1.75rem; font-weight: 800; color: var(--color-primary); margin-bottom: 0.25rem;">
+                        {{ candidate.vote_count }} Suara
+                    </div>
+
+                    <!-- Progress bar for percentage -->
+                    <div style="background: rgba(255, 255, 255, 0.05); height: 8px; border-radius: 9999px; overflow: hidden; margin-bottom: 0.25rem;">
+                        <div style="background: var(--color-primary); height: 100%; width: {% if total_valid_votes > 0 %}{% widthratio candidate.vote_count total_valid_votes 100 %}{% else %}0{% endif %}%;"></div>
+                    </div>
+                    
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); display: flex; justify-content: space-between;">
+                        <span>Persentase Suara:</span>
+                        <strong>
+                            {% if total_valid_votes > 0 %}
+                                {% widthratio candidate.vote_count total_valid_votes 100 %}%
+                            {% else %}
+                                0%
+                            {% endif %}
+                        </strong>
+                    </div>
+                </div>
+
+            </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if total_valid_votes > 0 %}
+<!-- Import Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('resultsChart').getContext('2d');
+    
+    // Parse labels and votes passed from Python
+    const chartLabels = {{ chart_labels|safe }};
+    const chartVotes = {{ chart_votes|safe }};
+
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                data: chartVotes,
+                backgroundColor: [
+                    '#6366f1', // Indigo
+                    '#10b981', // Emerald
+                    '#f59e0b', // Amber
+                    '#f43f5e', // Rose
+                    '#3b82f6', // Blue
+                ],
+                borderWidth: 2,
+                borderColor: '#1e293b'
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false // Hide default legend since we list them in cards
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.label || '';
+                            if (label) {
+                                label += ': ';
+                            }
+                            if (context.parsed !== null) {
+                                label += context.parsed + ' Suara';
+                            }
+                            return label;
+                        }
+                    }
+                }
+            },
+            cutout: '70%'
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

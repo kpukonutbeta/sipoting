@@ -1,0 +1,123 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Cetak Token Pemilih - SIPOTING{% endblock %}
+
+{% block extra_head %}
+<style>
+    /* Printing customization */
+    @media print {
+        body {
+            background: white !important;
+            color: black !important;
+        }
+        .navbar, footer, .btn, .no-print, .messages {
+            display: none !important;
+        }
+        .print-card {
+            border: 2px dashed #000 !important;
+            padding: 2.5rem !important;
+            max-width: 380px !important;
+            margin: 2rem auto !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            color: black !important;
+            border-radius: 0 !important;
+        }
+        .print-card * {
+            color: black !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="animated" style="max-width: 500px; margin: 2rem auto;">
+    
+    <div class="card print-card" style="text-align: center; border-color: rgba(99, 102, 241, 0.3);">
+        <div class="no-print" style="color: var(--color-success); font-size: 2rem; margin-bottom: 0.5rem;">🎟️</div>
+        
+        <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.25rem;">KARTU TOKEN SUARA</h2>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.5rem;" class="no-print">
+            Cetak kartu token ini dan berikan kepada pemilih untuk dibawa ke bilik suara digital.
+        </p>
+
+        <div style="background: white; padding: 1.5rem; border-radius: 1rem; display: inline-block; margin-bottom: 1rem; border: 1px solid var(--border-color);">
+            <!-- QR Code Canvas -->
+            <canvas id="qr-code"></canvas>
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+            <div style="font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Kode Token:</div>
+            <div style="font-size: 2.25rem; font-weight: 900; letter-spacing: 0.1em; color: var(--color-primary); font-family: monospace;">{{ token.code }}</div>
+        </div>
+
+        <div style="background: rgba(15, 23, 42, 0.4); border-radius: 0.75rem; padding: 1rem; text-align: left; border: 1px solid var(--border-color); margin-bottom: 2rem;">
+            <div style="font-size: 0.85rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between;">
+                <span style="color: var(--text-secondary);">Tipe Tiket:</span>
+                <strong style="color: var(--text-primary);">Surat Suara Digital (Sekali Pakai)</strong>
+            </div>
+            <div style="font-size: 0.85rem; display: flex; justify-content: space-between; border-top: 1px solid var(--border-color); padding-top: 0.5rem; margin-top: 0.5rem;">
+                <span style="color: var(--text-secondary);">Kedaluwarsa dalam:</span>
+                <strong style="color: var(--color-danger);" id="countdown-timer">{{ config.token_expiry_minutes }} Menit</strong>
+            </div>
+        </div>
+
+        <div class="no-print" style="display: flex; gap: 0.75rem; justify-content: center;">
+            <button onclick="window.print()" class="btn btn-success">
+                🖨️ Cetak Token (Print)
+            </button>
+            <a href="{% url 'committee_dashboard' %}?tab=token" class="btn btn-secondary">
+                Kembali
+            </a>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Import QRious QR generator from CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script>
+    // Generate QR Code
+    try {
+        var qr = new QRious({
+            element: document.getElementById('qr-code'),
+            value: '{{ token.code }}',
+            size: 160,
+            background: '#ffffff',
+            foreground: '#000000',
+            level: 'H'
+        });
+    } catch (e) {
+        console.error("QR Code generator failed to load:", e);
+    }
+
+    // Countdown Timer JS
+    var secondsRemaining = parseInt("{{ token.time_remaining_seconds }}");
+    var timerDisplay = document.getElementById('countdown-timer');
+
+    function updateTimer() {
+        if (secondsRemaining <= 0) {
+            timerDisplay.textContent = "KEDALUWARSA";
+            timerDisplay.style.color = "var(--color-danger)";
+            return;
+        }
+
+        var minutes = Math.floor(secondsRemaining / 60);
+        var seconds = secondsRemaining % 60;
+        
+        // Pad with leading zero
+        var strMinutes = minutes < 10 ? "0" + minutes : minutes;
+        var strSeconds = seconds < 10 ? "0" + seconds : seconds;
+
+        timerDisplay.textContent = strMinutes + ":" + strSeconds;
+        secondsRemaining--;
+        setTimeout(updateTimer, 1000);
+    }
+
+    if (secondsRemaining > 0) {
+        updateTimer();
+    }
+</script>
+{% endblock %}

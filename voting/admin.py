@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import CustomUser, CandidateProfile, VoterProfile, SystemConfig, VoteToken, AnonymousVote
+from .models import CustomUser, CandidateProfile, VoterProfile, ElectionSession, VoteToken, AnonymousVote
 
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin):
@@ -15,47 +15,33 @@ class CustomUserAdmin(UserAdmin):
 
 @admin.register(CandidateProfile)
 class CandidateProfileAdmin(admin.ModelAdmin):
-    list_display = ('nomor_urut', 'get_name', 'get_email')
-    search_fields = ('user__username', 'user__nama_lengkap', 'user__email')
+    list_display = ('nomor_urut', 'nama_lengkap', 'email')
+    search_fields = ('nomor_urut', 'nama_lengkap', 'email')
     ordering = ('nomor_urut',)
-
-    def get_name(self, obj):
-        return obj.user.nama_lengkap or obj.user.username
-    get_name.short_description = 'Nama Kandidat'
-
-    def get_email(self, obj):
-        return obj.user.email
-    get_email.short_description = 'Email'
 
 @admin.register(VoterProfile)
 class VoterProfileAdmin(admin.ModelAdmin):
-    list_display = ('nomor_identitas', 'get_name', 'status_pemilih')
-    list_filter = ('status_pemilih',)
-    search_fields = ('nomor_identitas', 'user__username', 'user__nama_lengkap')
+    list_display = ('nomor_identitas', 'nama_lengkap', 'email', 'status_pemilih', 'is_excluded')
+    list_filter = ('status_pemilih', 'is_excluded')
+    search_fields = ('nomor_identitas', 'nama_lengkap', 'email')
 
-    def get_name(self, obj):
-        return obj.user.nama_lengkap or obj.user.username
-    get_name.short_description = 'Nama Pemilih'
-
-@admin.register(SystemConfig)
-class SystemConfigAdmin(admin.ModelAdmin):
-    list_display = ('id', 'candidate_reg_start', 'candidate_reg_end', 'voter_reg_start', 'voter_reg_end', 'token_expiry_minutes', 'is_published')
-    
-    # Restrict deletion of configuration to prevent system malfunction
-    def has_delete_permission(self, request, obj=None):
-        return False
+@admin.register(ElectionSession)
+class ElectionSessionAdmin(admin.ModelAdmin):
+    list_display = ('nama', 'status', 'candidate_reg_start', 'candidate_reg_end', 'voter_reg_start', 'voter_reg_end', 'voting_start', 'voting_end', 'token_expiry_minutes')
+    list_filter = ('status',)
+    search_fields = ('nama',)
 
 @admin.register(VoteToken)
 class VoteTokenAdmin(admin.ModelAdmin):
-    list_display = ('code', 'voter', 'created_at', 'expires_at', 'is_used', 'is_valid')
-    list_filter = ('is_used',)
-    search_fields = ('code', 'voter__nomor_identitas', 'voter__user__username')
-    readonly_fields = ('code', 'voter', 'created_at', 'expires_at')
+    list_display = ('code', 'election_session', 'created_at', 'is_distributed', 'is_used', 'is_valid')
+    list_filter = ('is_used', 'is_distributed')
+    search_fields = ('code', 'election_session__nama')
+    readonly_fields = ('code', 'election_session', 'created_at')
 
 @admin.register(AnonymousVote)
 class AnonymousVoteAdmin(admin.ModelAdmin):
-    list_display = ('candidate', 'created_at')
-    readonly_fields = ('candidate', 'created_at')
+    list_display = ('election_session', 'candidate', 'created_at')
+    readonly_fields = ('election_session', 'candidate', 'created_at')
 
     # Read-only model to prevent tampering with votes
     def has_add_permission(self, request):

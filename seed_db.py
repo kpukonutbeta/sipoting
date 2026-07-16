@@ -6,7 +6,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'sipoting.settings')
 django.setup()
 
 from django.contrib.auth import get_user_model
-from voting.models import CustomUser, CandidateProfile, VoterProfile, SystemConfig
+from voting.models import CustomUser, CandidateProfile, VoterProfile, ElectionSession
 from django.utils import timezone
 from datetime import timedelta
 
@@ -15,16 +15,24 @@ User = get_user_model()
 def seed():
     print("Mulai seeding data...")
 
-    # 1. Buat Config Sistem Default
-    config = SystemConfig.get_config()
-    config.candidate_reg_start = timezone.now() - timedelta(days=2)
-    config.candidate_reg_end = timezone.now() + timedelta(days=7)
-    config.voter_reg_start = timezone.now() - timedelta(days=2)
-    config.voter_reg_end = timezone.now() + timedelta(days=7)
-    config.token_expiry_minutes = 20
-    config.is_published = False
-    config.save()
-    print("-> SystemConfig default berhasil dibuat/diperbarui.")
+    # 1. Buat Masa Pemilihan Aktif (ElectionSession)
+    session, session_created = ElectionSession.objects.get_or_create(
+        nama="Pemilihan Raya KPU Konawe Utara 2026",
+        defaults={
+            'status': 'voting',
+            'candidate_reg_start': timezone.now() - timedelta(days=2),
+            'candidate_reg_end': timezone.now() + timedelta(days=7),
+            'voter_reg_start': timezone.now() - timedelta(days=2),
+            'voter_reg_end': timezone.now() + timedelta(days=7),
+            'voting_start': timezone.now() - timedelta(days=1),
+            'voting_end': timezone.now() + timedelta(days=1),
+            'token_expiry_minutes': 20,
+        }
+    )
+    if session_created:
+        print(f"-> Masa Pemilihan '{session.nama}' berhasil dibuat.")
+    else:
+        print(f"-> Masa Pemilihan '{session.nama}' sudah ada.")
 
     # 2. Buat Super Admin
     admin_user, created = User.objects.get_or_create(
@@ -56,7 +64,7 @@ def seed():
                 'email': email,
                 'role': 'committee',
                 'nama_lengkap': nama,
-                'is_staff': True  # Boleh akses django admin jika perlu
+                'is_staff': True
             }
         )
         if created:
@@ -80,29 +88,19 @@ def seed():
     ]
     
     for username, email, nama, no_urut, deskripsi, visi, misi in candidates_data:
-        user, user_created = User.objects.get_or_create(
-            username=username,
-            defaults={
-                'email': email,
-                'role': 'candidate',
-                'nama_lengkap': nama
-            }
-        )
-        if user_created:
-            user.set_password('kandidat123')
-            user.save()
-        
         profile, profile_created = CandidateProfile.objects.get_or_create(
-            user=user,
+            election_session=session,
+            nomor_urut=no_urut,
             defaults={
-                'nomor_urut': no_urut,
+                'nama_lengkap': nama,
+                'email': email,
                 'deskripsi': deskripsi,
                 'visi': visi,
                 'misi': misi
             }
         )
-        if user_created or profile_created:
-            print(f"-> Kandidat No. {no_urut} '{nama}' ({username}) / 'kandidat123' berhasil dibuat.")
+        if profile_created:
+            print(f"-> Kandidat No. {no_urut} '{nama}' berhasil dibuat.")
         else:
             print(f"-> Kandidat No. {no_urut} '{nama}' sudah ada.")
 
@@ -114,27 +112,17 @@ def seed():
     ]
     
     for username, email, nama, nik in voters_data:
-        user, user_created = User.objects.get_or_create(
-            username=username,
-            defaults={
-                'email': email,
-                'role': 'voter',
-                'nama_lengkap': nama
-            }
-        )
-        if user_created:
-            user.set_password('pemilih123')
-            user.save()
-            
         profile, profile_created = VoterProfile.objects.get_or_create(
-            user=user,
+            election_session=session,
+            nomor_identitas=nik,
             defaults={
-                'nomor_identitas': nik,
+                'nama_lengkap': nama,
+                'email': email,
                 'status_pemilih': 'registered'
             }
         )
-        if user_created or profile_created:
-            print(f"-> Pemilih '{nama}' NIK: {nik} ({username}) / 'pemilih123' berhasil dibuat.")
+        if profile_created:
+            print(f"-> Pemilih '{nama}' NIK: {nik} berhasil dibuat.")
         else:
             print(f"-> Pemilih '{nama}' sudah ada.")
 

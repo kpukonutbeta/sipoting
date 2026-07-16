@@ -6,18 +6,31 @@
 <style>
     /* Printing customization */
     @media print {
+        @page {
+            margin: 0;
+        }
         body {
             background: white !important;
             color: black !important;
+            margin: 0 !important;
+            padding: 0 !important;
         }
         .navbar, footer, .btn, .no-print, .messages {
             display: none !important;
         }
+        .container {
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        .animated {
+            margin: 0 auto !important;
+            padding: 0 !important;
+        }
         .print-card {
             border: 2px dashed #000 !important;
-            padding: 2.5rem !important;
+            padding: 1.5rem !important;
             max-width: 380px !important;
-            margin: 2rem auto !important;
+            margin: 2px auto 0 !important;
             box-shadow: none !important;
             background: transparent !important;
             color: black !important;
@@ -57,8 +70,8 @@
                 <strong style="color: var(--text-primary);">Surat Suara Digital (Sekali Pakai)</strong>
             </div>
             <div style="font-size: 0.85rem; display: flex; justify-content: space-between; border-top: 1px solid var(--border-color); padding-top: 0.5rem; margin-top: 0.5rem;">
-                <span style="color: var(--text-secondary);">Kedaluwarsa dalam:</span>
-                <strong style="color: var(--color-danger);" id="countdown-timer">{{ config.token_expiry_minutes }} Menit</strong>
+                <span style="color: var(--text-secondary);">Masa Aktif:</span>
+                <strong style="color: var(--color-success);">Tahap Pemungutan Suara</strong>
             </div>
         </div>
 
@@ -66,7 +79,7 @@
             <button onclick="window.print()" class="btn btn-success">
                 🖨️ Cetak Token (Print)
             </button>
-            <a href="{% url 'committee_dashboard' %}?tab=token" class="btn btn-secondary">
+            <a href="{% url 'committee_dashboard' %}?tab={{ back_url|default:'token' }}" class="btn btn-secondary">
                 Kembali
             </a>
         </div>
@@ -91,33 +104,6 @@
         });
     } catch (e) {
         console.error("QR Code generator failed to load:", e);
-    }
-
-    // Countdown Timer JS
-    var secondsRemaining = parseInt("{{ token.time_remaining_seconds }}");
-    var timerDisplay = document.getElementById('countdown-timer');
-
-    function updateTimer() {
-        if (secondsRemaining <= 0) {
-            timerDisplay.textContent = "KEDALUWARSA";
-            timerDisplay.style.color = "var(--color-danger)";
-            return;
-        }
-
-        var minutes = Math.floor(secondsRemaining / 60);
-        var seconds = secondsRemaining % 60;
-        
-        // Pad with leading zero
-        var strMinutes = minutes < 10 ? "0" + minutes : minutes;
-        var strSeconds = seconds < 10 ? "0" + seconds : seconds;
-
-        timerDisplay.textContent = strMinutes + ":" + strSeconds;
-        secondsRemaining--;
-        setTimeout(updateTimer, 1000);
-    }
-
-    if (secondsRemaining > 0) {
-        updateTimer();
     }
 </script>
 {% endblock %}

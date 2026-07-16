@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Cetak Pool Token - {{ session.nama }}</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #fff;
+            color: #000;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+        }
+        .no-print-btn {
+            display: block;
+            width: 200px;
+            margin: 10px auto 30px;
+            padding: 10px 20px;
+            background: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            text-align: center;
+            text-decoration: none;
+        }
+        .no-print-btn:hover {
+            background: #4338ca;
+        }
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+        .token-card {
+            border: 2px dashed #000;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            background: #fff;
+            page-break-inside: avoid;
+        }
+        .token-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            margin-bottom: 5px;
+        }
+        .qr-placeholder {
+            margin: 10px 0;
+        }
+        .token-code {
+            font-size: 1.6rem;
+            font-weight: 900;
+            font-family: monospace;
+            letter-spacing: 0.05em;
+        }
+        .token-info {
+            font-size: 0.7rem;
+            color: #555;
+            margin-top: 5px;
+            border-top: 1px solid #ddd;
+            padding-top: 5px;
+        }
+
+        @media print {
+            @page {
+                margin: 0;
+            }
+            .no-print {
+                display: none !important;
+            }
+            body {
+                padding: 0;
+                margin: 0;
+            }
+            .token-card {
+                border-color: #000 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print" style="text-align: center; margin-bottom: 20px;">
+        <h1>🖨️ Cetak Semua Token Fisik</h1>
+        <p>Silakan klik tombol di bawah untuk mencetak lembar barcode token. Gunting lembaran ini untuk dibagikan secara acak ke pemilih.</p>
+        <div style="display: flex; justify-content: center; gap: 10px;">
+            <button onclick="window.print()" class="no-print-btn" style="margin: 0;">🖨️ Mulai Cetak (Print)</button>
+            <a href="/committee/" class="no-print-btn" style="margin: 0; background: #64748b;">Kembali ke Dashboard</a>
+        </div>
+    </div>
+
+    <div class="grid-container">
+        {% for token in tokens %}
+            <div class="token-card">
+                <div class="token-title">SIPOTING - SURAT SUARA DIGITAL</div>
+                <div class="qr-placeholder">
+                    <canvas class="qr-code-canvas" data-code="{{ token.code }}"></canvas>
+                </div>
+                <div class="token-code">{{ token.code }}</div>
+                <div class="token-info">Masa Aktif: Tahap Pemungutan Suara</div>
+            </div>
+        {% empty %}
+            <div style="grid-column: span 3; text-align: center; padding: 50px;">
+                Belum ada token yang dibuat. Silakan generate token terlebih dahulu di dashboard persiapan.
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Import QRious QR generator from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <script>
+        document.querySelectorAll('.qr-code-canvas').forEach(canvas => {
+            const code = canvas.getAttribute('data-code');
+            try {
+                new QRious({
+                    element: canvas,
+                    value: code,
+                    size: 110,
+                    background: '#ffffff',
+                    foreground: '#000000',
+                    level: 'M'
+                });
+            } catch (e) {
+                console.error("Gagal men-generate QR untuk: " + code, e);
+            }
+        });
+    </script>
+</body>
+</html>

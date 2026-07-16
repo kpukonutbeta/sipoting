@@ -1,0 +1,383 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Verifikasi Wajah Kehadiran - SIPOTING{% endblock %}
+
+{% block content %}
+<div class="animated" style="max-width: 600px; margin: 3rem auto;">
+    <div class="card" style="border-color: rgba(255, 74, 90, 0.3); box-shadow: var(--shadow-xl);">
+        
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <div style="font-size: 3rem; margin-bottom: 0.5rem;">🔍</div>
+            <h2 style="font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em;">
+                {% if voter.face_descriptor %}
+                    Verifikasi Wajah Pemilih
+                {% else %}
+                    Registrasi Wajah Pemilih (DPT)
+                {% endif %}
+            </h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.25rem;">
+                {% if voter.face_descriptor %}
+                    Pemindaian biometrik untuk mencocokkan wajah pemilih saat registrasi kehadiran TPS.
+                {% else %}
+                    Pemilih ini belum memiliki data biometrik. Lakukan pemindaian wajah untuk mengaktifkan status pemilih.
+                {% endif %}
+            </p>
+        </div>
+
+        <form method="POST" id="presence-form">
+            {% csrf_token %}
+            
+            <input type="hidden" name="face_descriptor" id="id_face_descriptor" value="" />
+
+            <!-- Webcam Pemindaian Panel -->
+            <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 1.5rem;">
+                
+                <!-- Video Frame -->
+                <div id="video-container" style="position: relative; width: 320px; height: 240px; background: #1e293b; border-radius: 1rem; overflow: hidden; border: 3px solid var(--border-color); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; box-shadow: var(--shadow-md);">
+                    <div id="camera-status" style="position: absolute; color: #fff; padding: 1rem; font-size: 0.875rem; z-index: 10; font-weight: 500;">
+                        Menyiapkan sistem pencocokan AI...
+                    </div>
+                    <video id="webcam" width="320" height="240" autoplay muted playsinline style="width: 100%; height: 100%; object-fit: cover; display: none; transform: scaleX(-1);"></video>
+                    <canvas id="overlay" width="320" height="240" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; transform: scaleX(-1);"></canvas>
+                    
+                    <!-- Success image check -->
+                    <img id="face-preview" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; z-index: 6; border-radius: 1rem;" />
+                </div>
+
+                <!-- Scan Indicators -->
+                <div style="width: 100%; margin-bottom: 0.5rem;">
+                    <div id="live-indicator" style="font-weight: 600; font-size: 0.95rem; color: var(--text-secondary);">
+                        🔴 Sedang memuat model AI wajah...
+                    </div>
+                    <div id="distance-meter" style="font-size: 0.85rem; color: var(--text-muted); font-family: monospace; margin-top: 0.25rem; display: none;">
+                        Jarak Euclidean: -
+                    </div>
+                </div>
+            </div>
+
+            <!-- Voter Info Sheet -->
+            <div style="background: rgba(100, 116, 139, 0.05); padding: 1.25rem; border-radius: 0.85rem; border: 1px solid var(--border-color); margin-bottom: 2rem;">
+                <table style="width: 100%; border-collapse: collapse; border: none;">
+                    <tr style="background: transparent;">
+                        <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none; width: 35%;">Nomor Identitas (NISN)</td>
+                        <td style="padding: 0.4rem 0; font-weight: 700; font-size: 0.95rem; border: none; font-family: monospace;">: {{ voter.nomor_identitas }}</td>
+                    </tr>
+                    <tr style="background: transparent;">
+                        <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none;">Nama Lengkap</td>
+                        <td style="padding: 0.4rem 0; font-weight: 700; font-size: 0.95rem; border: none;">: {{ voter.nama_lengkap }}</td>
+                    </tr>
+                    <tr style="background: transparent;">
+                        <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none;">Deskripsi / Jabatan</td>
+                        <td style="padding: 0.4rem 0; font-weight: 500; font-size: 0.95rem; border: none;">: {{ voter.deskripsi|default:"-" }}</td>
+                    </tr>
+                    <tr style="background: transparent;">
+                        <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none;">Status Saat Ini</td>
+                        <td style="padding: 0.4rem 0; border: none;">: 
+                            <span class="badge badge-registered">Belum Hadir (Terdaftar DPT)</span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- Control buttons -->
+            <div id="control-panel" style="display: flex; flex-direction: column; gap: 0.75rem; width: 100%;">
+                
+                <button type="button" id="btn-camera" class="btn btn-secondary" style="display: none; justify-content: center;" onclick="startCamera()">
+                    🎥 Aktifkan Kamera
+                </button>
+
+                <button type="button" id="btn-capture" class="btn btn-success" style="display: none; justify-content: center;" disabled onclick="captureFace()">
+                    🎯 Ambil & Daftarkan Wajah
+                </button>
+
+                <button type="button" id="btn-reset-cam" class="btn btn-danger" style="display: none; justify-content: center;" onclick="resetCamera()">
+                    🔄 Ulangi Foto Wajah
+                </button>
+                
+                <button type="submit" id="btn-submit" class="btn btn-primary" style="width: 100%; padding: 0.85rem; display: none; justify-content: center;">
+                    {% if voter.election_session.status == 'voting' %}
+                        💾 Simpan & Konfirmasi Hadir
+                    {% else %}
+                        💾 Simpan Registrasi Wajah
+                    {% endif %}
+                </button>
+
+                <div style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem;">
+                    <button type="submit" class="btn btn-warning btn-sm" onclick="bypassManual(event)">
+                        👋 Bypass Manual (Tanpa Wajah)
+                    </button>
+                    <a href="{% url 'committee_dashboard' %}?tab=presence" class="btn btn-secondary btn-sm">
+                        Batal
+                    </a>
+                </div>
+            </div>
+
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Include Face-api.js library -->
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<script>
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('overlay');
+    const statusText = document.getElementById('camera-status');
+    const liveIndicator = document.getElementById('live-indicator');
+    const distanceMeter = document.getElementById('distance-meter');
+    const btnCamera = document.getElementById('btn-camera');
+    const btnCapture = document.getElementById('btn-capture');
+    const btnResetCam = document.getElementById('btn-reset-cam');
+    const btnSubmit = document.getElementById('btn-submit');
+    const facePreview = document.getElementById('face-preview');
+    const form = document.getElementById('presence-form');
+    const inputDescriptor = document.getElementById('id_face_descriptor');
+
+    // Check if voter has a registered descriptor
+    const hasRegisteredFace = {% if voter.face_descriptor %}true{% else %}false{% endif %};
+    let registeredDescriptor = null;
+    if (hasRegisteredFace) {
+        const registeredDescriptorRaw = JSON.parse('{{ voter.face_descriptor|safe }}');
+        registeredDescriptor = new Float32Array(registeredDescriptorRaw);
+    }
+
+    let localStream = null;
+    let detectionLoop = null;
+    let isModelsLoaded = false;
+    let currentDescriptor = null;
+    const MATCH_THRESHOLD = 0.55; // Strict Euclidean distance limit
+
+    async function loadModels() {
+        try {
+            const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+            statusText.innerText = "Mengunduh file model pendeteksi wajah...";
+            
+            await faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL);
+            await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+            await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+            
+            isModelsLoaded = true;
+            statusText.innerText = "Model AI siap! Mengaktifkan kamera...";
+            liveIndicator.innerText = "🟢 Model AI berhasil dimuat. Mengaktifkan kamera...";
+            liveIndicator.style.color = "var(--color-success)";
+            startCamera();
+        } catch (error) {
+            console.error("Gagal memuat model face-api.js", error);
+            statusText.innerText = "Error memuat model AI. Periksa koneksi internet.";
+            liveIndicator.innerText = "❌ Gagal memuat sistem biometrik.";
+            liveIndicator.style.color = "var(--color-danger)";
+        }
+    }
+
+    async function startCamera() {
+        if (!isModelsLoaded) return;
+        
+        statusText.innerText = "Meminta izin akses kamera...";
+        btnCamera.style.display = "none";
+        facePreview.style.display = "none";
+        video.style.display = "block";
+        canvas.style.display = "block";
+        
+        if (hasRegisteredFace) {
+            distanceMeter.style.display = "block";
+        }
+
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({ 
+                video: { width: 320, height: 240, facingMode: "user" }, 
+                audio: false 
+            });
+            video.srcObject = localStream;
+            statusText.style.display = "none";
+            liveIndicator.innerText = "📷 Memindai wajah pemilih di depan kamera...";
+            liveIndicator.style.color = "var(--text-secondary)";
+            
+            video.onplay = () => {
+                if (!hasRegisteredFace) {
+                    btnCapture.style.display = "inline-flex";
+                }
+                
+                detectionLoop = setInterval(async () => {
+                    if (video.paused || video.ended) return;
+                    
+                    const detection = await faceapi.detectSingleFace(video)
+                        .withFaceLandmarks()
+                        .withFaceDescriptor();
+
+                    // Clear canvas
+                    const displaySize = { width: video.width, height: video.height };
+                    faceapi.matchDimensions(canvas, displaySize);
+                    
+                    if (detection) {
+                        const resizedDetections = faceapi.resizeResults(detection, displaySize);
+                        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+                        
+                        if (registeredDescriptor) {
+                            // MODE 1: VERIFICATION (COMPARE WITH REGISTERED DESCRIPTOR)
+                            const distance = faceapi.euclideanDistance(detection.descriptor, registeredDescriptor);
+                            const matchPercentage = Math.max(0, Math.round((1 - (distance / MATCH_THRESHOLD)) * 100));
+                            
+                            if (hasRegisteredFace) {
+                                distanceMeter.innerText = `Jarak Euclidean: ${distance.toFixed(4)} | Kecocokan: ~${matchPercentage}%`;
+                            } else {
+                                distanceMeter.style.display = "block";
+                                distanceMeter.innerText = `Langkah 2 - Jarak: ${distance.toFixed(4)} | Kecocokan: ~${matchPercentage}%`;
+                            }
+                            
+                            if (distance < MATCH_THRESHOLD) {
+                                // MATCH FOUND!
+                                canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+                                ctx = canvas.getContext('2d');
+                                ctx.strokeStyle = '#10b981'; // green color success
+                                ctx.lineWidth = 4;
+                                const box = resizedDetections.detection.box;
+                                ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+                                liveIndicator.style.color = "var(--color-success)";
+                                
+                                clearInterval(detectionLoop);
+                                
+                                if (hasRegisteredFace) {
+                                    liveIndicator.innerText = "🎉 Wajah COCOK! Mengonfirmasi kehadiran...";
+                                    captureAndSubmit();
+                                } else {
+                                    liveIndicator.innerText = "🎉 Verifikasi Sukses! Wajah terverifikasi cocok (~" + matchPercentage + "%).";
+                                    captureAndConfirm(detection.descriptor);
+                                }
+                            } else {
+                                faceapi.draw.drawDetections(canvas, resizedDetections);
+                                if (hasRegisteredFace) {
+                                    liveIndicator.innerText = "❌ Wajah TIDAK cocok. Silakan posisikan wajah Anda.";
+                                } else {
+                                    liveIndicator.innerText = "❌ Wajah TIDAK cocok dengan biometrik terdaftar. Harap sesuaikan posisi wajah.";
+                                }
+                                liveIndicator.style.color = "var(--color-danger)";
+                            }
+                        } else {
+                            // MODE 2: REGISTRATION (CAPTURE NEW DESCRIPTOR)
+                            faceapi.draw.drawDetections(canvas, resizedDetections);
+                            liveIndicator.innerText = "✨ Wajah terdeteksi! Klik tombol hijau untuk merekam biometrik (Langkah 1).";
+                            liveIndicator.style.color = "var(--color-success)";
+                            btnCapture.disabled = false;
+                            currentDescriptor = detection.descriptor;
+                        }
+                    } else {
+                        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+                        liveIndicator.innerText = "⚠️ Posisikan wajah pemilih di depan kamera.";
+                        liveIndicator.style.color = "var(--color-warning)";
+                        if (registeredDescriptor) {
+                            if (hasRegisteredFace) {
+                                distanceMeter.innerText = "Jarak Euclidean: -";
+                            }
+                        } else {
+                            btnCapture.disabled = true;
+                            currentDescriptor = null;
+                        }
+                    }
+                }, 200);
+            };
+        } catch (error) {
+            console.error("Gagal mengaktifkan kamera", error);
+            statusText.innerText = "Gagal mengakses webcam. Mohon izinkan akses.";
+            statusText.style.display = "block";
+            liveIndicator.innerText = "❌ Kamera tidak dapat diakses.";
+            liveIndicator.style.color = "var(--color-danger)";
+            btnCamera.style.display = "inline-flex";
+        }
+    }
+
+    function captureFace() {
+        if (!currentDescriptor) return;
+
+        // Save descriptor as registered descriptor
+        registeredDescriptor = currentDescriptor;
+
+        // UI Updates
+        liveIndicator.innerText = "🔍 Langkah 2: Verifikasi Wajah. Tetap menghadap kamera untuk mencocokkan wajah Anda...";
+        liveIndicator.style.color = "var(--color-warning)";
+        btnCapture.style.display = "none";
+        btnResetCam.style.display = "inline-flex";
+    }
+
+    function captureAndConfirm(verifiedDescriptor) {
+        // Save current frame image in canvas and draw to preview image tag
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = video.videoWidth;
+        tempCanvas.height = video.videoHeight;
+        const ctx = tempCanvas.getContext('2d');
+        ctx.translate(tempCanvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+        
+        facePreview.src = tempCanvas.toDataURL('image/webp');
+        facePreview.style.display = "block";
+        video.style.display = "none";
+        canvas.style.display = "none";
+
+        // Stop stream
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+        }
+
+        // Store descriptor in hidden input field
+        const descriptorArray = Array.from(verifiedDescriptor);
+        inputDescriptor.value = JSON.stringify(descriptorArray);
+
+        // UI Updates
+        btnSubmit.style.display = "inline-flex";
+    }
+
+    function resetCamera() {
+        inputDescriptor.value = "";
+        btnSubmit.style.display = "none";
+        btnResetCam.style.display = "none";
+        btnCapture.style.display = "none";
+        registeredDescriptor = null;
+        currentDescriptor = null;
+        if (detectionLoop) {
+            clearInterval(detectionLoop);
+        }
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+        }
+        startCamera();
+    }
+
+    function captureAndSubmit() {
+        // Mode verification success
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = video.videoWidth;
+        tempCanvas.height = video.videoHeight;
+        const ctx = tempCanvas.getContext('2d');
+        ctx.translate(tempCanvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+        
+        facePreview.src = tempCanvas.toDataURL('image/webp');
+        facePreview.style.display = "block";
+        video.style.display = "none";
+        canvas.style.display = "none";
+
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+        }
+
+        setTimeout(() => {
+            form.submit();
+        }, 1200);
+    }
+
+    function bypassManual(event) {
+        inputDescriptor.value = "";
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+        }
+        if (detectionLoop) {
+            clearInterval(detectionLoop);
+        }
+    }
+
+    window.onload = loadModels;
+</script>
+{% endblock %}

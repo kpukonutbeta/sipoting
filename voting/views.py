@@ -1,4 +1,4 @@
-import secrets
+import secrets, json
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout, authenticate
 from django.contrib.auth.forms import AuthenticationForm
@@ -11,10 +11,8 @@ from django.db.models import Count
 from django.contrib import messages
 from django.http import JsonResponse
 
-from .models import CustomUser, CandidateProfile, VoterProfile, SystemConfig, VoteToken, AnonymousVote
+from .models import CustomUser, CandidateProfile, VoterProfile, ElectionSession, VoteToken, AnonymousVote
 from .forms import (
-    VoterRegistrationForm, CandidateRegistrationForm,
-    VoterProfileForm, CandidateProfileForm,
     CommitteeVoterRegisterForm, CommitteeCandidateRegisterForm
 )
 
@@ -32,16 +30,28 @@ def role_required(roles):
 
 
 def home(request):
-    config = SystemConfig.get_config()
-    candidates = CandidateProfile.objects.all()
+    session = ElectionSession.get_active_session()
     
     # Calculate stats for home page
+    if session:
+        candidates = CandidateProfile.objects.filter(election_session=session)
+        voters_count = VoterProfile.objects.filter(election_session=session).count()
+        is_candidate_reg_open = (session.status == 'candidate_reg')
+        is_voter_reg_open = (session.status == 'voter_reg')
+        candidates_count = candidates.count()
+    else:
+        candidates = CandidateProfile.objects.none()
+        voters_count = 0
+        is_candidate_reg_open = False
+        is_voter_reg_open = False
+        candidates_count = 0
+
     context = {
-        'config': config,
-        'candidates_count': candidates.count(),
-        'voters_count': VoterProfile.objects.count(),
-        'is_candidate_reg_open': config.is_candidate_reg_open(),
-        'is_voter_reg_open': config.is_voter_reg_open(),
+        'session': session,
+        'candidates_count': candidates_count,
+        'voters_count': voters_count,
+        'is_candidate_reg_open': is_candidate_reg_open,
+        'is_voter_reg_open': is_voter_reg_open,
     }
     return render(request, 'voting/home.html', context)
 
@@ -74,85 +84,129 @@ def logout_view(request):
 
 
 def redirect_by_role(user):
-    if user.is_superuser or user.role == 'admin':
-        return redirect('committee_dashboard')  # Admin defaults to committee view
-    elif user.role == 'committee':
+    if user.is_superuser or user.role == 'admin' or user.role == 'committee':
         return redirect('committee_dashboard')
-    elif user.role == 'candidate':
-        return redirect('profile_candidate')
-    elif user.role == 'voter':
-        return redirect('profile_voter')
     return redirect('home')
 
 
-# SELF-REGISTRATION VIEWS
+# SELF-REGISTRATION VIEWS (DISABLED)
 
 def register_voter(request):
-    config = SystemConfig.get_config()
-    if not config.is_voter_reg_open():
-        messages.error(request, "Pendaftaran Pemilih sudah ditutup atau belum dimulai.")
-        return redirect('home')
-
-    if request.method == 'POST':
-        form = VoterRegistrationForm(request.POST, request.FILES)
-        if form.is_valid():
-            user = form.save()
-            login(request, user)
-            messages.success(request, "Registrasi pemilih berhasil! Silakan lengkapi data Anda.")
-            return redirect('profile_voter')
-    else:
-        form = VoterRegistrationForm()
-    return render(request, 'voting/register_voter.html', {'form': form})
+    messages.error(request, "Pendaftaran mandiri dinonaktifkan. Pendaftaran pemilih hanya dapat dilakukan oleh Panitia.")
+    return redirect('home')
 
 
 def register_candidate(request):
-    config = SystemConfig.get_config()
-    if not config.is_candidate_reg_open():
-        messages.error(request, "Pendaftaran Kandidat sudah ditutup atau belum dimulai.")
-        return redirect('home')
-
-    if request.method == 'POST':
-        form = CandidateRegistrationForm(request.POST, request.FILES)
-        if form.is_valid():
-            user = form.save()
-            login(request, user)
-            messages.success(request, "Registrasi kandidat berhasil! Lengkapi profil Anda.")
-            return redirect('profile_candidate')
-    else:
-        form = CandidateRegistrationForm()
-    return render(request, 'voting/register_candidate.html', {'form': form})
+    messages.error(request, "Pendaftaran mandiri dinonaktifkan. Pendaftaran kandidat hanya dapat dilakukan oleh Panitia.")
+    return redirect('home')
 
 
-# PROFILE VIEWS (SELF-MANAGEMENT)
+# PROFILE VIEWS (DISABLED)
 
 @login_required
-@role_required(['voter'])
+@role_required(['admin'])
 def profile_voter(request):
-    profile = get_object_or_404(VoterProfile, user=request.user)
-    if request.method == 'POST':
-        form = VoterProfileForm(request.POST, request.FILES, instance=profile)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Profil pemilih berhasil diperbarui.")
-            return redirect('profile_voter')
-    else:
-        form = VoterProfileForm(instance=profile)
-    return render(request, 'voting/profile_voter.html', {'form': form, 'profile': profile})
+    raise PermissionDenied
 
 
 @login_required
-@role_required(['candidate'])
+@role_required(['admin'])
 def profile_candidate(request):
-    profile = get_object_or_404(CandidateProfile, user=request.user)
+    raise PermissionDenied
+
+
+# COMMITTEE LIFECYCLE ACTIONS
+
+@login_required
+@role_required(['committee', 'admin'])
+def create_session(request):
     if request.method == 'POST':
-        form = CandidateProfileForm(request.POST, request.FILES, instance=profile)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Profil kandidat berhasil diperbarui.")
-            return redirect('profile_candidate')
-    else:
-        form = CandidateProfileForm(instance=profile)
-    return render(request, 'voting/profile_candidate.html', {'form': form, 'profile': profile})
+        nama = request.POST.get('nama', '').strip()
+        if nama:
+            # Close active session
+            ElectionSession.objects.exclude(status='closed').update(status='closed')
+            
+            # Create new
+            session = ElectionSession.objects.create(
+                nama=nama,
+                status='setup'
+            )
+            messages.success(request, f"Masa pemilihan baru '{session.nama}' berhasil dibuat!")
+        else:
+            messages.error(request, "Nama pemilihan wajib diisi.")
+    return redirect('committee_dashboard')
+
+
+@login_required
+@role_required(['committee', 'admin'])
+def change_session_status(request):
+    if request.method == 'POST':
+        session = ElectionSession.get_active_session()
+        if session:
+            new_status = request.POST.get('status')
+            if new_status in dict(ElectionSession.STATUS_CHOICES):
+                if new_status == 'preparation':
+                    unverified_voters = VoterProfile.objects.filter(
+                        election_session=session,
+                        is_excluded=False,
+                        face_descriptor__isnull=True
+                    ) | VoterProfile.objects.filter(
+                        election_session=session,
+                        is_excluded=False,
+                        face_descriptor=''
+                    )
+                    
+                    if unverified_voters.exists():
+                        messages.error(
+                            request, 
+                            "Gagal beralih ke tahap Persiapan Pemungutan. Terdapat pemilih yang belum melakukan verifikasi wajah dan belum dikecualikan."
+                        )
+                        return redirect('/committee/?tab=presence')
+
+                session.status = new_status
+                session.save()
+                messages.success(request, f"Status pemilihan berhasil diubah menjadi: {session.get_status_display()}")
+        else:
+            messages.error(request, "Tidak ada masa pemilihan aktif.")
+    return redirect('committee_dashboard')
+
+
+@login_required
+@role_required(['committee', 'admin'])
+def generate_mass_tokens(request):
+    session = ElectionSession.get_active_session()
+    if not session or session.status != 'preparation':
+        messages.error(request, "Aksi ini hanya dapat dilakukan pada tahap Persiapan Pemungutan.")
+        return redirect('committee_dashboard')
+
+    # Count voters with face_descriptor registered (DPT aktif)
+    active_voters_count = VoterProfile.objects.filter(
+        election_session=session,
+        face_descriptor__isnull=False
+    ).exclude(face_descriptor='').count()
+
+    if active_voters_count == 0:
+        messages.error(request, "Belum ada DPT aktif (terverifikasi wajah) di sesi ini.")
+        return redirect('committee_dashboard')
+
+    with transaction.atomic():
+        # Clear existing tokens for this session
+        VoteToken.objects.filter(election_session=session).delete()
+        
+        created = 0
+        while created < active_voters_count:
+            code = secrets.token_hex(4).upper() # 8 characters
+            if not VoteToken.objects.filter(code=code).exists():
+                VoteToken.objects.create(
+                    election_session=session,
+                    code=code,
+                    is_distributed=False,
+                    is_used=False
+                )
+                created += 1
+        
+        messages.success(request, f"Berhasil membuat {created} token secara massal untuk DPT aktif.")
+    return redirect('/committee/?tab=token')
 
 
 # COMMITTEE DASHBOARD VIEWS
@@ -160,46 +214,62 @@ def profile_candidate(request):
 @login_required
 @role_required(['committee', 'admin'])
 def committee_dashboard(request):
-    # Active tab state
-    active_tab = request.GET.get('tab', 'presence')
+    session = ElectionSession.get_active_session()
+    active_tab = request.GET.get('tab', 'voters')
+    if active_tab in ['presence', 'token'] and (not session or session.status != 'voting'):
+        active_tab = 'voters'
+    if active_tab == 'token_pool' and (not session or session.status not in ['preparation', 'voting']):
+        active_tab = 'voters'
     
-    # 1. Presence management: voters search & mark present
+    if not session:
+        # Render page without active session
+        return render(request, 'voting/committee_dashboard.html', {
+            'session': None,
+            'active_tab': active_tab
+        })
+
+    # 1. Voters & Presence search logic
     voter_query = request.GET.get('voter_search', '')
-    if voter_query:
-        voters_list = VoterProfile.objects.filter(
-            nomor_identitas__icontains=voter_query
-        ) | VoterProfile.objects.filter(
-            user__nama_lengkap__icontains=voter_query
-        ) | VoterProfile.objects.filter(
-            user__username__icontains=voter_query
-        )
+    if active_tab == 'presence':
+        base_queryset = VoterProfile.objects.filter(election_session=session, is_excluded=False)
     else:
-        voters_list = VoterProfile.objects.all()
+        base_queryset = VoterProfile.objects.filter(election_session=session)
+
+    if voter_query:
+        # Filter matching NIP or Name within the base queryset
+        voters_list = base_queryset.filter(nomor_identitas__icontains=voter_query) | base_queryset.filter(nama_lengkap__icontains=voter_query)
+    else:
+        voters_list = base_queryset
 
     # 2. Token Generator tab: list of voters marked as 'present'
-    present_voters = VoterProfile.objects.filter(status_pemilih='present')
+    present_voters = VoterProfile.objects.filter(election_session=session, status_pemilih='present')
 
     # 3. Integrity Monitoring Stats
-    tps_registered_voters = VoterProfile.objects.filter(status_pemilih__in=['present', 'token_given', 'voted']).count()
-    used_tokens_count = VoteToken.objects.filter(is_used=True).count()
-    total_votes_count = AnonymousVote.objects.count()
+    tps_registered_voters = VoterProfile.objects.filter(election_session=session, status_pemilih__in=['present', 'token_given', 'voted']).count()
+    used_tokens_count = VoteToken.objects.filter(election_session=session, is_used=True).count()
+    total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
     
     integrity_ok = (tps_registered_voters == used_tokens_count == total_votes_count)
     
-    voters_status_counts = VoterProfile.objects.values('status_pemilih').annotate(count=Count('status_pemilih'))
+    voters_status_counts = VoterProfile.objects.filter(election_session=session).values('status_pemilih').annotate(count=Count('status_pemilih'))
     status_summary = {item['status_pemilih']: item['count'] for item in voters_status_counts}
 
     # 4. Results & Publish
-    config = SystemConfig.get_config()
-    candidates = CandidateProfile.objects.all().annotate(vote_count=Count('votes'))
+    candidates = CandidateProfile.objects.filter(election_session=session).annotate(vote_count=Count('votes'))
     total_valid_votes = sum(c.vote_count for c in candidates)
     
-    # Find winning candidate
     winner = None
     if total_valid_votes > 0:
-        winner = max(candidates, key=lambda c: c.vote_count)
+        max_votes = max(c.vote_count for c in candidates)
+        top_candidates = [c for c in candidates if c.vote_count == max_votes]
+        if len(top_candidates) == 1:
+            winner = top_candidates[0]
+
+    # 5. Token Pool List for Monitoring
+    token_pool = VoteToken.objects.filter(election_session=session)
 
     context = {
+        'session': session,
         'active_tab': active_tab,
         'voters_list': voters_list,
         'voter_query': voter_query,
@@ -209,10 +279,10 @@ def committee_dashboard(request):
         'total_votes_count': total_votes_count,
         'integrity_ok': integrity_ok,
         'status_summary': status_summary,
-        'config': config,
         'candidates': candidates,
         'total_valid_votes': total_valid_votes,
         'winner': winner,
+        'token_pool': token_pool,
     }
     return render(request, 'voting/committee_dashboard.html', context)
 
@@ -221,12 +291,51 @@ def committee_dashboard(request):
 
 @login_required
 @role_required(['committee', 'admin'])
+def committee_verify_presence(request, voter_id):
+    voter = get_object_or_404(VoterProfile, id=voter_id)
+    session = voter.election_session
+    if voter.status_pemilih != 'registered':
+        messages.warning(request, f"Status pemilih ini sudah {voter.get_status_pemilih_display()}.")
+        if session.status == 'voting':
+            return redirect('/committee/?tab=presence')
+        else:
+            return redirect('/committee/?tab=voters')
+
+    if request.method == 'POST':
+        face_descriptor = request.POST.get('face_descriptor')
+        if face_descriptor:
+            voter.face_descriptor = face_descriptor
+            if session.status == 'voting':
+                voter.status_pemilih = 'present'
+                messages.success(request, f"Verifikasi wajah berhasil! Pemilih {voter.nama_lengkap} aktif (Hadir di TPS).")
+            else:
+                voter.status_pemilih = 'registered'
+                messages.success(request, f"Registrasi wajah berhasil untuk pemilih {voter.nama_lengkap}.")
+        else:
+            if session.status == 'voting':
+                voter.status_pemilih = 'present'
+                messages.success(request, f"Kehadiran berhasil dikonfirmasi (Bypass Manual)! Pemilih {voter.nama_lengkap} aktif (Hadir di TPS).")
+            else:
+                voter.status_pemilih = 'registered'
+                messages.success(request, f"Kehadiran manual terkonfirmasi untuk {voter.nama_lengkap}.")
+        voter.save()
+        
+        if session.status == 'voting':
+            return redirect('/committee/?tab=presence')
+        else:
+            return redirect('/committee/?tab=voters')
+
+    return render(request, 'voting/committee_verify_presence.html', {'voter': voter})
+
+
+@login_required
+@role_required(['committee', 'admin'])
 def mark_present(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     if voter.status_pemilih == 'registered':
         voter.status_pemilih = 'present'
         voter.save()
-        messages.success(request, f"Pemilih {voter.user.nama_lengkap or voter.user.username} ditandai hadir di TPS.")
+        messages.success(request, f"Pemilih {voter.nama_lengkap} ditandai hadir di TPS.")
     else:
         messages.warning(request, f"Status pemilih ini sudah {voter.get_status_pemilih_display()}.")
     return redirect('/committee/?tab=presence')
@@ -234,38 +343,40 @@ def mark_present(request, voter_id):
 
 @login_required
 @role_required(['committee', 'admin'])
-def generate_token(request, voter_id):
+def distribute_token(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     if voter.status_pemilih != 'present':
-        messages.error(request, "Token hanya dapat dibuat untuk pemilih yang berstatus Hadir di TPS.")
+        messages.error(request, "Token hanya dapat diberikan untuk pemilih yang berstatus Hadir di TPS.")
         return redirect('/committee/?tab=token')
 
-    config = SystemConfig.get_config()
-    
-    # Generate random secure code
-    token_code = secrets.token_hex(4).upper() # 8 characters
-    expires_at = timezone.now() + timedelta(minutes=config.token_expiry_minutes)
+    session = voter.election_session
+    if request.method == 'POST':
+        token_id = request.POST.get('token_id')
+        if not token_id:
+            messages.error(request, "Silakan pilih token yang ingin diserahkan.")
+            return redirect('distribute_token', voter_id=voter.id)
 
-    with transaction.atomic():
-        # Expire any previous unused tokens for this voter
-        VoteToken.objects.filter(voter=voter, is_used=False).update(is_used=True)
+        token = get_object_or_404(VoteToken, id=token_id, election_session=session, is_distributed=False)
         
-        token = VoteToken.objects.create(
-            code=token_code,
-            voter=voter,
-            expires_at=expires_at
-        )
+        with transaction.atomic():
+            token.is_distributed = True
+            token.save()
+            
+            voter.status_pemilih = 'token_given'
+            voter.save()
+            
+        messages.success(request, f"Token {token.code} berhasil diserahkan kepada pemilih {voter.nama_lengkap}.")
         
-        voter.status_pemilih = 'token_given'
-        voter.save()
-
-    # Pass the generated token code in context to display
-    context = {
-        'token': token,
-        'config': config,
-        'voter': voter,
-    }
-    return render(request, 'voting/token_display.html', context)
+        # Display the distributed token code
+        context = {
+            'token': token,
+            'voter': voter,
+            'config': session,
+        }
+        return render(request, 'voting/token_display.html', context)
+        
+    tokens = VoteToken.objects.filter(election_session=session, is_distributed=False)
+    return render(request, 'voting/distribute_token.html', {'voter': voter, 'tokens': tokens})
 
 
 @login_required
@@ -273,14 +384,11 @@ def generate_token(request, voter_id):
 def deregister_voter(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     if voter.status_pemilih == 'token_given':
-        # Mark voter as completed manually (usually done automatically by booth)
-        # Find their active token and mark it used (expired)
-        VoteToken.objects.filter(voter=voter, is_used=False).update(is_used=True)
         voter.status_pemilih = 'voted'
         voter.save()
-        messages.success(request, f"Pemilih {voter.user.nama_lengkap} berhasil dide-registrasi (ditandai Selesai).")
+        messages.success(request, f"Pemilih {voter.nama_lengkap} berhasil dide-registrasi (ditandai Selesai).")
     elif voter.status_pemilih == 'voted':
-        messages.info(request, f"Pemilih {voter.user.nama_lengkap} sudah berstatus Selesai Memilih.")
+        messages.info(request, f"Pemilih {voter.nama_lengkap} sudah berstatus Selesai Memilih.")
     else:
         messages.error(request, "Pemilih belum menerima token.")
     return redirect('/committee/?tab=monitor')
@@ -289,14 +397,11 @@ def deregister_voter(request, voter_id):
 @login_required
 @role_required(['committee', 'admin'])
 def reset_voter_status(request, voter_id):
-    """Resets voter to registered if their token expired or they need a redo (only if they haven't voted)."""
     voter = get_object_or_404(VoterProfile, id=voter_id)
     if voter.status_pemilih in ['present', 'token_given']:
-        with transaction.atomic():
-            VoteToken.objects.filter(voter=voter, is_used=False).update(is_used=True)
-            voter.status_pemilih = 'registered'
-            voter.save()
-        messages.success(request, f"Status kehadiran dan token {voter.user.nama_lengkap} berhasil direset.")
+        voter.status_pemilih = 'registered'
+        voter.save()
+        messages.success(request, f"Status kehadiran pemilih {voter.nama_lengkap} berhasil direset.")
     else:
         messages.error(request, "Tidak bisa mereset pemilih yang sudah selesai memilih.")
     return redirect('/committee/?tab=monitor')
@@ -306,10 +411,11 @@ def reset_voter_status(request, voter_id):
 @role_required(['committee', 'admin'])
 def publish_results(request):
     if request.method == 'POST':
-        config = SystemConfig.get_config()
-        config.is_published = True
-        config.save()
-        messages.success(request, "Hasil Pemilu telah berhasil dipublikasikan untuk umum.")
+        session = ElectionSession.get_active_session()
+        if session:
+            session.status = 'published'
+            session.save()
+            messages.success(request, "Hasil Pemilu telah berhasil dipublikasikan untuk umum.")
     return redirect('/committee/?tab=results')
 
 
@@ -318,35 +424,46 @@ def publish_results(request):
 @login_required
 @role_required(['committee', 'admin'])
 def committee_register_voter(request):
+    session = ElectionSession.get_active_session()
+    if not session or session.status != 'voter_reg':
+        messages.error(request, "Pendaftaran DPT saat ini terkunci/tidak aktif.")
+        return redirect('committee_dashboard')
+
     if request.method == 'POST':
         form = CommitteeVoterRegisterForm(request.POST, request.FILES)
         if form.is_valid():
             form.save()
-            messages.success(request, "Pemilih baru berhasil ditambahkan oleh panitia.")
+            messages.success(request, "Pemilih baru berhasil ditambahkan ke DPT.")
             return redirect('/committee/?tab=presence')
     else:
-        form = CommitteeVoterRegisterForm(initial={'password': 'pemilih123'})
+        form = CommitteeVoterRegisterForm()
     return render(request, 'voting/committee_register_voter.html', {'form': form})
 
 
 @login_required
 @role_required(['committee', 'admin'])
 def committee_register_candidate(request):
+    session = ElectionSession.get_active_session()
+    if not session or session.status != 'candidate_reg':
+        messages.error(request, "Pendaftaran Kandidat saat ini terkunci/tidak aktif.")
+        return redirect('committee_dashboard')
+
     if request.method == 'POST':
         form = CommitteeCandidateRegisterForm(request.POST, request.FILES)
         if form.is_valid():
             form.save()
-            messages.success(request, "Kandidat baru berhasil ditambahkan oleh panitia.")
+            messages.success(request, "Kandidat baru berhasil ditambahkan.")
             return redirect('/committee/?tab=results')
     else:
-        form = CommitteeCandidateRegisterForm(initial={'password': 'kandidat123'})
+        form = CommitteeCandidateRegisterForm()
     return render(request, 'voting/committee_register_candidate.html', {'form': form})
 
 
 # DIGITAL VOTING BOOTH (PEMUNGUTAN SUARA)
 
+@login_required
+@role_required(['committee', 'admin'])
 def voting_booth(request):
-    # Clear any leftover booth session state if accessing the token input page
     if request.method == 'GET' and 'reset' in request.GET:
         if 'voting_token' in request.session:
             del request.session['voting_token']
@@ -359,13 +476,15 @@ def voting_booth(request):
                 request.session['voting_token'] = token_code
                 return redirect('booth_select_candidate')
             else:
-                messages.error(request, "Token sudah digunakan atau telah kedaluwarsa.")
+                messages.error(request, "Token sudah digunakan atau pemungutan suara belum aktif.")
         except VoteToken.DoesNotExist:
             messages.error(request, "Kode Token tidak terdaftar di database.")
             
     return render(request, 'voting/voting_booth.html')
 
 
+@login_required
+@role_required(['committee', 'admin'])
 def booth_select_candidate(request):
     token_code = request.session.get('voting_token')
     if not token_code:
@@ -376,14 +495,14 @@ def booth_select_candidate(request):
         token = VoteToken.objects.get(code=token_code)
         if not token.is_valid():
             del request.session['voting_token']
-            messages.error(request, "Token sudah kedaluwarsa atau telah digunakan.")
+            messages.error(request, "Token tidak valid atau pemilu tidak aktif.")
             return redirect('voting_booth')
     except VoteToken.DoesNotExist:
         del request.session['voting_token']
         messages.error(request, "Token tidak valid.")
         return redirect('voting_booth')
 
-    candidates = CandidateProfile.objects.all()
+    candidates = CandidateProfile.objects.filter(election_session=token.election_session)
     context = {
         'candidates': candidates,
         'token': token,
@@ -391,6 +510,8 @@ def booth_select_candidate(request):
     return render(request, 'voting/booth_select_candidate.html', context)
 
 
+@login_required
+@role_required(['committee', 'admin'])
 def booth_vote(request):
     if request.method != 'POST':
         return redirect('voting_booth')
@@ -404,24 +525,21 @@ def booth_vote(request):
     candidate = get_object_or_404(CandidateProfile, id=candidate_id)
 
     with transaction.atomic():
-        # Lock token row to prevent double submission
         token = VoteToken.objects.select_for_update().get(code=token_code)
         if not token.is_valid():
             del request.session['voting_token']
-            messages.error(request, "Token sudah kedaluwarsa atau telah digunakan.")
+            messages.error(request, "Token sudah digunakan atau tidak valid.")
             return redirect('voting_booth')
 
-        # 1. Anonymously record the vote (Strict decoupling from Voter or Token ID)
-        AnonymousVote.objects.create(candidate=candidate)
+        # 1. Anonymously record the vote (Linked to the election session)
+        AnonymousVote.objects.create(
+            election_session=token.election_session,
+            candidate=candidate
+        )
         
         # 2. Invalidate the token
         token.is_used = True
         token.save()
-        
-        # 3. Update voter status to completed
-        voter = token.voter
-        voter.status_pemilih = 'voted'
-        voter.save()
         
         # Clear token session
         del request.session['voting_token']
@@ -432,28 +550,32 @@ def booth_vote(request):
 # PUBLIC ELECTION RESULTS
 
 def results_view(request):
-    config = SystemConfig.get_config()
-    
-    # Restrict to public only if published. Committee can always see.
+    session = ElectionSession.get_active_session()
+    if not session:
+        messages.warning(request, "Tidak ada pemilu aktif saat ini.")
+        return redirect('home')
+
     user_is_com = request.user.is_authenticated and (request.user.role in ['committee', 'admin'] or request.user.is_superuser)
     
-    if not config.is_published and not user_is_com:
+    if session.status != 'published' and not user_is_com:
         messages.warning(request, "Hasil pemungutan suara belum dipublikasikan oleh Panitia.")
         return redirect('home')
 
-    candidates = CandidateProfile.objects.all().annotate(vote_count=Count('votes'))
+    candidates = CandidateProfile.objects.filter(election_session=session).annotate(vote_count=Count('votes'))
     total_valid_votes = sum(c.vote_count for c in candidates)
     
     winner = None
     if total_valid_votes > 0:
-        winner = max(candidates, key=lambda c: c.vote_count)
+        max_votes = max(c.vote_count for c in candidates)
+        top_candidates = [c for c in candidates if c.vote_count == max_votes]
+        if len(top_candidates) == 1:
+            winner = top_candidates[0]
 
-    # Format data for chart
-    chart_labels = [f"No. {c.nomor_urut} - {c.user.nama_lengkap or c.user.username}" for c in candidates]
+    chart_labels = [f"No. {c.nomor_urut} - {c.nama_lengkap}" for c in candidates]
     chart_votes = [c.vote_count for c in candidates]
 
     context = {
-        'config': config,
+        'config': session,
         'candidates': candidates,
         'total_valid_votes': total_valid_votes,
         'winner': winner,
@@ -462,3 +584,91 @@ def results_view(request):
         'is_committee_viewer': user_is_com
     }
     return render(request, 'voting/results.html', context)
+
+
+@login_required
+@role_required(['committee', 'admin'])
+def toggle_exclude_voter(request, voter_id):
+    if request.method == 'POST':
+        voter = get_object_or_404(VoterProfile, id=voter_id)
+        try:
+            data = json.loads(request.body)
+            voter.is_excluded = data.get('is_excluded', False)
+            voter.save()
+            return JsonResponse({'status': 'success', 'is_excluded': voter.is_excluded})
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+    return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=405)
+
+
+@login_required
+@role_required(['committee', 'admin'])
+def print_all_tokens(request):
+    session = ElectionSession.get_active_session()
+    if not session:
+        messages.error(request, "Tidak ada masa pemilihan aktif.")
+        return redirect('committee_dashboard')
+        
+    tokens = VoteToken.objects.filter(election_session=session)
+    return render(request, 'voting/print_all_tokens.html', {'tokens': tokens, 'session': session})
+
+
+@login_required
+@role_required(['committee', 'admin'])
+def reset_voting_session(request):
+    if request.method == 'POST':
+        session = ElectionSession.get_active_session()
+        if not session:
+            messages.error(request, "Tidak ada masa pemilihan aktif.")
+            return redirect('committee_dashboard')
+            
+        with transaction.atomic():
+            # 1. Rollback stage to preparation
+            session.status = 'preparation'
+            session.save()
+            
+            # 2. Clear/reset votes (AnonymousVote)
+            AnonymousVote.objects.filter(election_session=session).delete()
+            
+            # 3. Clear existing tokens (VoteToken)
+            VoteToken.objects.filter(election_session=session).delete()
+            
+            # 4. Reset voter statuses to 'registered'
+            VoterProfile.objects.filter(election_session=session).update(status_pemilih='registered')
+            
+            # 5. Auto generate new tokens for active DPTs
+            active_voters_count = VoterProfile.objects.filter(
+                election_session=session,
+                is_excluded=False
+            ).count()
+            
+            created = 0
+            while created < active_voters_count:
+                code = secrets.token_hex(4).upper()
+                if not VoteToken.objects.filter(code=code).exists():
+                    VoteToken.objects.create(
+                        election_session=session,
+                        code=code,
+                        is_distributed=False,
+                        is_used=False
+                    )
+                    created += 1
+            
+            messages.success(
+                request, 
+                f"Pemungutan suara berhasil direset! Tahap kembali ke Persiapan, {created} token baru telah digenerate, dan suara direset."
+            )
+            
+        return redirect('/committee/?tab=voters')
+    return redirect('committee_dashboard')
+
+
+@login_required
+@role_required(['committee', 'admin'])
+def view_single_token(request, token_id):
+    token = get_object_or_404(VoteToken, id=token_id)
+    back_url = request.GET.get('back', 'token')
+    return render(request, 'voting/token_display.html', {
+        'token': token,
+        'back_url': back_url
+    })

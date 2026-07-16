@@ -176,6 +176,56 @@ Aplikasi akan menggunakan antarmuka modern dengan **Vanilla CSS** yang responsif
 
 ---
 
+# Rencana Implementasi: Verifikasi Wajah Dua Tahap (Pendaftaran & Verifikasi Biometrik)
+
+Untuk memastikan bahwa wajah yang didaftarkan pada tahap pendaftaran (`voter_reg`) maupun persiapan pemungutan (`preparation`) memang dapat digunakan untuk pengenalan wajah pada saat pemungutan suara, proses perekaman wajah akan diubah menjadi dua langkah wajib:
+1. **Pendaftaran Biometrik (Capture)**: Merekam deskriptor wajah awal.
+2. **Verifikasi Mandiri (Verify)**: Mencocokkan wajah langsung (live feed) dengan deskriptor yang baru direkam.
+Hanya jika verifikasi mandiri ini sukses (jarak Euclidean < 0.55), data biometrik dapat disimpan ke database.
+
+---
+
+## Proposed Changes
+
+### 1. Template Registrasi Pemilih
+#### [MODIFY] [committee_register_voter.html](file:///c:/Users/go/sipoting/voting/templates/voting/committee_register_voter.html)
+- Ubah alur perekaman wajah menjadi 2 tahap:
+  - **Langkah 1**: Tombol "Ambil Biometrik Wajah" diklik untuk menyimpan deskriptor wajah sementara di memory JavaScript.
+  - **Langkah 2**: Kamera tetap aktif dan sistem langsung masuk ke mode verifikasi mandiri. Pemilih diminta tetap menghadap kamera untuk mencocokkan wajah live dengan deskriptor sementara tersebut.
+  - **Validasi**: Tombol "Simpan Data Pemilih" dinonaktifkan secara default dan hanya aktif apabila proses verifikasi mandiri sukses.
+
+### 2. Template Verifikasi Kehadiran / Pendaftaran Wajah DPT
+#### [MODIFY] [committee_verify_presence.html](file:///c:/Users/go/sipoting/voting/templates/voting/committee_verify_presence.html)
+- Sesuaikan tampilan antarmuka agar membedakan secara tegas antara **Registrasi/Pendaftaran Wajah** (pada tahap `voter_reg` atau `preparation`) dan **Verifikasi Kehadiran** (pada tahap `voting`):
+  - Jika tahap pemilihan **bukan** `voting` (`voter_reg` atau `preparation`):
+    - Label tombol submit adalah **"💾 Simpan Registrasi Wajah"**.
+    - Tidak ada aksi konfirmasi kehadiran (status pemilih tetap `registered`).
+    - Redirect setelah sukses diarahkan ke tab DPT (`/committee/?tab=voters`).
+  - Jika tahap pemilihan **adalah** `voting`:
+    - Label tombol submit adalah **"💾 Konfirmasi Hadir di TPS"**.
+    - Status pemilih diubah menjadi `present` (Hadir).
+    - Redirect setelah sukses diarahkan ke tab Kehadiran (`/committee/?tab=presence`).
+- Terapkan alur 2 tahap (Pendaftaran Biometrik + Verifikasi Mandiri) ketika melakukan registrasi/pendaftaran wajah baru.
+
+### 3. Logika Backend di Views
+#### [MODIFY] [views.py](file:///c:/Users/go/sipoting/voting/views.py)
+- Sesuaikan logika redirect pada view `committee_verify_presence` agar jika status pemilihan adalah `voting`, diarahkan ke `/committee/?tab=presence`. Jika di luar tahap `voting` (tahap `voter_reg` atau `preparation`), diarahkan ke `/committee/?tab=voters`.
+- Pastikan tidak ada perubahan status menjadi `present` di luar tahap `voting`. Pemilih tetap berstatus `registered`.
+
+---
+
+## Verification Plan
+
+### Manual Verification
+1. Buka halaman Pendaftaran Pemilih Baru (`/committee/voter/register/`) pada tahap `voter_reg`.
+2. Masukkan identitas pemilih, ambil biometrik, lakukan verifikasi mandiri, dan simpan.
+3. Pastikan status pemilih setelah disimpan adalah `Terdaftar` (`registered`), bukan `Hadir` (`present`).
+4. Pastikan sistem mengarahkan kembali ke daftar DPT (`?tab=voters`).
+5. Pada menu "Verifikasi Wajah" pemilih yang belum memiliki wajah pada tahap `preparation`, pastikan tombol bertuliskan "Simpan Registrasi Wajah" dan setelah selesai diarahkan ke `?tab=voters` dengan status tetap `registered`.
+6. Lakukan pengujian di tahap `voting`, pastikan menu tersebut bertuliskan "Konfirmasi Hadir di TPS" dan mengubah status pemilih menjadi `present` (Hadir) serta mengarahkan ke `?tab=presence`.
+
+---
+
 ## 💬 Pertanyaan untuk Pengguna (User)
 1. **Format Foto**: Apakah foto profil pemilih dan kandidat diunggah secara fisik ke server (disimpan di folder `media/`), atau kita sediakan opsi menggunakan URL gambar / avatar default demi kemudahan demo?
 2. **Akses Bilik Suara**: Apakah Bilik Suara (Voting Booth) akan diakses dari komputer khusus (layanan bersama di TPS), sehingga pemilih hanya perlu memasukkan kode token saja tanpa perlu login akun pemilih mereka? *(Sangat direkomendasikan agar pemilih tidak perlu login di bilik suara, cukup input token)*.

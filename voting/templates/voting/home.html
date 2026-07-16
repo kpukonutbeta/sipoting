@@ -10,14 +10,47 @@
     <p style="font-size: 1.15rem; color: var(--text-secondary); max-width: 700px; margin: 0 auto 2rem; line-height: 1.6;">
         Sistem Pemungutan Suara Digital yang menjunjung tinggi asas **LUBER JURDIL** (Langsung, Umum, Bebas, Rahasia, Jujur, dan Adil) untuk masa depan demokrasi yang berintegritas.
     </p>
+
+    <!-- Session Status Panel -->
+    {% if session %}
+        <div class="card" style="max-width: 600px; margin: 0 auto 2rem; border-color: rgba(99, 102, 241, 0.3);">
+            <div style="font-size: 0.8rem; color: var(--color-primary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.25rem;">Pemilihan Aktif Saat Ini</div>
+            <h3 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.5rem;">{{ session.nama }}</h3>
+            <span class="badge badge-present" style="font-size: 0.9rem; padding: 0.4rem 0.8rem;">
+                Tahap: {{ session.get_status_display }}
+            </span>
+            
+            <div style="display: flex; justify-content: center; gap: 2rem; margin-top: 1.25rem; font-size: 0.9rem; color: var(--text-muted);">
+                <span>👥 DPT Terdaftar: <strong>{{ voters_count }}</strong></span>
+                <span>👤 Jumlah Kandidat: <strong>{{ candidates_count }}</strong></span>
+            </div>
+        </div>
+    {% else %}
+        <div class="card" style="max-width: 600px; margin: 0 auto 2rem; border-color: var(--border-color); text-align: center;">
+            <p style="color: var(--text-muted); font-style: italic;">Saat ini belum ada masa pemilihan aktif yang dibuka.</p>
+        </div>
+    {% endif %}
     
     <div style="display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap;">
-        <a href="{% url 'voting_booth' %}" class="btn btn-primary" style="padding: 1rem 2rem; font-size: 1.1rem; border-radius: 1rem;">
-            🗳️ Masuk ke Bilik Suara
-        </a>
-        <a href="{% url 'results_view' %}" class="btn btn-secondary" style="padding: 1rem 2rem; font-size: 1.1rem; border-radius: 1rem;">
-            📊 Lihat Hasil Pemilu
-        </a>
+        {% if session and session.status == 'voting' %}
+            <a href="{% url 'voting_booth' %}" class="btn btn-primary" style="padding: 1rem 2rem; font-size: 1.1rem; border-radius: 1rem; box-shadow: var(--shadow-glow);">
+                🗳️ Masuk ke Bilik Suara
+            </a>
+        {% else %}
+            <button class="btn btn-secondary" style="padding: 1rem 2rem; font-size: 1.1rem; border-radius: 1rem; cursor: not-allowed;" disabled>
+                🗳️ Bilik Suara Belum Dibuka
+            </button>
+        {% endif %}
+        
+        {% if session and session.status == 'published' or session.status == 'closed' %}
+            <a href="{% url 'results_view' %}" class="btn btn-primary" style="padding: 1rem 2rem; font-size: 1.1rem; border-radius: 1rem;">
+                📊 Lihat Hasil Pemilu
+            </a>
+        {% else %}
+            <a href="{% url 'results_view' %}" class="btn btn-secondary" style="padding: 1rem 2rem; font-size: 1.1rem; border-radius: 1rem;">
+                📊 Pantau Real Count
+            </a>
+        {% endif %}
     </div>
 </div>
 
@@ -44,62 +77,5 @@
             </p>
         </div>
     </div>
-</div>
-
-<!-- Portals / Timelines Section -->
-<div class="grid-cols-2 animated" style="margin-bottom: 2rem;">
-    
-    <!-- Voter Card -->
-    <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
-        <div>
-            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
-                <h3 style="font-size: 1.5rem; font-weight: 700;">👥 Portal Pemilih (Voter)</h3>
-                {% if is_voter_reg_open %}
-                    <span class="badge badge-voted">Pendaftaran Buka</span>
-                {% else %}
-                    <span class="badge badge-registered" style="background: rgba(244, 63, 94, 0.15); color: #fb7185;">Pendaftaran Tutup</span>
-                {% endif %}
-            </div>
-            <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.5rem;">
-                Mendaftar sebagai pemilih berhak suara, melengkapi berkas data identitas diri (NIK) dan foto profil untuk diverifikasi panitia saat pemungutan suara di TPS.
-            </p>
-            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
-                📅 <strong>Jadwal:</strong> {{ config.voter_reg_start|date:"d M Y H:i" }} s.d {{ config.voter_reg_end|date:"d M Y H:i" }}
-            </div>
-        </div>
-        <div style="display: flex; gap: 0.75rem;">
-            {% if is_voter_reg_open %}
-                <a href="{% url 'register_voter' %}" class="btn btn-primary btn-sm">Daftar Sekarang</a>
-            {% endif %}
-            <a href="{% url 'login' %}" class="btn btn-secondary btn-sm">Masuk Portal Pemilih</a>
-        </div>
-    </div>
-
-    <!-- Candidate Card -->
-    <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
-        <div>
-            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
-                <h3 style="font-size: 1.5rem; font-weight: 700;">🎖️ Portal Kandidat (Candidate)</h3>
-                {% if is_candidate_reg_open %}
-                    <span class="badge badge-voted">Pendaftaran Buka</span>
-                {% else %}
-                    <span class="badge badge-registered" style="background: rgba(244, 63, 94, 0.15); color: #fb7185;">Pendaftaran Tutup</span>
-                {% endif %}
-            </div>
-            <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.5rem;">
-                Mendaftar sebagai calon peserta pemilu, mengisikan nomor urut, deskripsi profil, visi, misi, serta mengunggah foto resmi kandidat untuk ditampilkan pada surat suara digital.
-            </p>
-            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
-                📅 <strong>Jadwal:</strong> {{ config.candidate_reg_start|date:"d M Y H:i" }} s.d {{ config.candidate_reg_end|date:"d M Y H:i" }}
-            </div>
-        </div>
-        <div style="display: flex; gap: 0.75rem;">
-            {% if is_candidate_reg_open %}
-                <a href="{% url 'register_candidate' %}" class="btn btn-primary btn-sm">Daftar Sekarang</a>
-            {% endif %}
-            <a href="{% url 'login' %}" class="btn btn-secondary btn-sm">Masuk Portal Kandidat</a>
-        </div>
-    </div>
-
 </div>
 {% endblock %}

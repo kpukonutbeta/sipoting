@@ -9,7 +9,7 @@
     <div style="text-align: center; margin-bottom: 3rem;">
         <h1 style="font-size: 2.25rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.5rem;">Hasil Pemilihan Umum</h1>
         <p style="color: var(--text-secondary); font-size: 1rem; max-width: 600px; margin: 0 auto;">
-            Hasil rekapitulasi suara pemilu KPU RI secara transparan dan berintegritas.
+            Hasil rekapitulasi suara {{ config.nama }}.
         </p>
         
         {% if not config.is_published and is_committee_viewer %}
@@ -33,11 +33,29 @@
                 </div>
 
                 {% if winner %}
-                    <div style="border: 1px solid rgba(16, 185, 129, 0.2); background: rgba(16, 185, 129, 0.05); padding: 1.25rem; border-radius: 0.75rem;">
-                        <div style="font-size: 0.85rem; color: var(--color-success); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">🏆 Pemenang Pemilu</div>
-                        <h3 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 0.25rem;">No. {{ winner.nomor_urut }} - {{ winner.user.nama_lengkap }}</h3>
+                    <div style="border: 1px solid rgba(16, 185, 129, 0.2); background: rgba(16, 185, 129, 0.05); padding: 1.25rem; border-radius: 0.75rem; display: flex; align-items: center; gap: 1.25rem;">
+                        <!-- Winner Photo -->
+                        <div class="candidate-img-container" style="width: 70px; height: 70px; margin-bottom: 0; min-width: 70px; border-radius: 50%; overflow: hidden; border: 2px solid var(--color-success); display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.05);">
+                            {% if winner.photo %}
+                                <img src="{{ winner.photo.url }}" alt="Foto Pemenang" style="width: 100%; height: 100%; object-fit: cover;">
+                            {% else %}
+                                <div style="font-size: 1.2rem;">👤</div>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <div style="font-size: 0.85rem; color: var(--color-success); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">🏆 Pemenang Pemilu</div>
+                            <h3 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 0.25rem; margin-top: 0;">No. {{ winner.nomor_urut }} - {{ winner.nama_lengkap }}</h3>
+                            <p style="font-size: 0.9rem; color: var(--text-secondary); margin: 0;">
+                                Memperoleh suara terbanyak dengan total **{{ winner.vote_count }} suara**.
+                            </p>
+                        </div>
+                    </div>
+                {% elif total_valid_votes > 0 %}
+                    <div style="border: 1px solid rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.07); padding: 1.25rem; border-radius: 0.75rem;">
+                        <div style="font-size: 0.85rem; color: var(--color-warning); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">⚖️ Hasil Seri</div>
+                        <h3 style="font-size: 1.2rem; font-weight: 800; margin-bottom: 0.25rem;">Belum Ada Pemenang</h3>
                         <p style="font-size: 0.9rem; color: var(--text-secondary);">
-                            Memperoleh suara terbanyak dengan total **{{ winner.vote_count }} suara**.
+                            Dua atau lebih kandidat memperoleh jumlah suara yang sama. Diperlukan mekanisme lanjutan untuk menentukan pemenang.
                         </p>
                     </div>
                 {% else %}
@@ -50,7 +68,27 @@
             <!-- Chart Canvas -->
             <div style="display: flex; justify-content: center; align-items: center; max-height: 280px;">
                 {% if total_valid_votes > 0 %}
-                    <canvas id="resultsChart" style="max-width: 280px; max-height: 280px;"></canvas>
+                    <div style="position: relative; width: 280px; height: 280px; display: flex; justify-content: center; align-items: center;">
+                        <canvas id="resultsChart" style="width: 100%; height: 100%;"></canvas>
+                        <!-- Center Percentage Text -->
+                        <div style="position: absolute; text-align: center; pointer-events: none; z-index: 10;">
+                            {% if winner %}
+                                <div style="font-size: 2rem; font-weight: 800; color: var(--text-primary); line-height: 1;">
+                                    {% widthratio winner.vote_count total_valid_votes 100 %}%
+                                </div>
+                                <div style="font-size: 0.7rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px;">
+                                    Dominasi
+                                </div>
+                            {% else %}
+                                <div style="font-size: 1.5rem; font-weight: 800; color: var(--text-primary); line-height: 1;">
+                                    Seri / 0%
+                                </div>
+                                <div style="font-size: 0.7rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px;">
+                                    Tidak Ada Dominan
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
                 {% else %}
                     <div style="color: var(--text-muted); font-style: italic;">Diagram tidak tersedia (belum ada suara)</div>
                 {% endif %}
@@ -71,8 +109,8 @@
                         {{ candidate.nomor_urut }}
                     </div>
                     <div class="candidate-img-container" style="width: 90px; height: 90px; margin-bottom: 0;">
-                        {% if candidate.user.photo %}
-                            <img src="{{ candidate.user.photo.url }}" class="candidate-img" alt="Foto Kandidat">
+                        {% if candidate.photo %}
+                            <img src="{{ candidate.photo.url }}" class="candidate-img" alt="Foto Kandidat">
                         {% else %}
                             <div class="candidate-img-placeholder" style="font-size: 1.5rem;">👤</div>
                         {% endif %}
@@ -81,7 +119,7 @@
 
                 <!-- Votes stats -->
                 <div style="flex-grow: 1;">
-                    <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;">{{ candidate.user.nama_lengkap }}</h3>
+                    <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;">{{ candidate.nama_lengkap }}</h3>
                     <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
                     
                     <div style="font-size: 1.75rem; font-weight: 800; color: var(--color-primary); margin-bottom: 0.25rem;">

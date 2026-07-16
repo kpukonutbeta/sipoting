@@ -45,8 +45,8 @@
 
                     <!-- Photo -->
                     <div class="candidate-img-container" style="width: 160px; height: 160px;">
-                        {% if candidate.user.photo %}
-                            <img src="{{ candidate.user.photo.url }}" class="candidate-img" alt="Foto Kandidat">
+                        {% if candidate.photo %}
+                            <img src="{{ candidate.photo.url }}" class="candidate-img" alt="Foto Kandidat">
                         {% else %}
                             <div class="candidate-img-placeholder">👤</div>
                         {% endif %}
@@ -54,7 +54,7 @@
 
                     <!-- Name -->
                     <div class="candidate-info">
-                        <h3>{{ candidate.user.nama_lengkap }}</h3>
+                        <h3>{{ candidate.nama_lengkap }}</h3>
                         <p style="font-size: 0.85rem; color: var(--color-primary); font-weight: 500; margin-bottom: 1rem;">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
                         <p class="candidate-desc">{{ candidate.deskripsi }}</p>
                     </div>
@@ -76,7 +76,7 @@
 
                 <!-- Select Action Button -->
                 <button type="button" class="btn btn-primary" style="width: 100%; border-radius: 0.75rem;" 
-                        onclick="confirmVote('{{ candidate.id }}', '{{ candidate.user.nama_lengkap }}', '{{ candidate.nomor_urut }}')">
+                        onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">
                     🗳️ PILIH KANDIDAT NO. {{ candidate.nomor_urut }}
                 </button>
             </div>

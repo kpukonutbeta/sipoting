@@ -1,0 +1,66 @@
+{% extends 'voting/base.html' %}
+
+{% block title %}Serahkan Token - SIPOTING{% endblock %}
+
+{% block content %}
+<div class="animated" style="max-width: 600px; margin: 3rem auto;">
+    <div class="card" style="border-color: rgba(99, 102, 241, 0.3); box-shadow: var(--shadow-xl);">
+        
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <div style="font-size: 3rem; margin-bottom: 0.5rem;">🎟️</div>
+            <h2 style="font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em;">Serahkan Token Pemilih</h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.25rem;">
+                Pilihlah salah satu kode token fisik yang akan diserahkan kepada pemilih di bawah ini.
+            </p>
+        </div>
+
+        <!-- Voter Info -->
+        <div style="background: rgba(100, 116, 139, 0.05); padding: 1.25rem; border-radius: 0.85rem; border: 1px solid var(--border-color); margin-bottom: 2rem;">
+            <table style="width: 100%; border-collapse: collapse; border: none;">
+                <tr style="background: transparent;">
+                    <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none; width: 35%;">Nama Pemilih</td>
+                    <td style="padding: 0.4rem 0; font-weight: 700; font-size: 0.95rem; border: none;">: {{ voter.nama_lengkap }}</td>
+                </tr>
+                <tr style="background: transparent;">
+                    <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none;">Nomor Identitas</td>
+                    <td style="padding: 0.4rem 0; font-weight: 700; font-size: 0.95rem; border: none; font-family: monospace;">: {{ voter.nomor_identitas }}</td>
+                </tr>
+                <tr style="background: transparent;">
+                    <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none;">Deskripsi / Kelas</td>
+                    <td style="padding: 0.4rem 0; font-weight: 500; font-size: 0.95rem; border: none;">: {{ voter.deskripsi|default:"-" }}</td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Form Selection -->
+        <form method="POST">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label class="form-label" for="token_id" style="font-weight: 600;">Pilih Kode Token Fisik:</label>
+                <select name="token_id" id="token_id" class="form-input" style="background-color: #1e293b; color: white;" required>
+                    <option value="" disabled selected>-- Pilih token yang diserahkan --</option>
+                    {% for token in tokens %}
+                        <option value="{{ token.id }}">{{ token.code }}</option>
+                    {% empty %}
+                        <option value="" disabled>Semua token sudah habis dibagikan / belum dibuat.</option>
+                    {% endfor %}
+                </select>
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem;">
+                    💡 Tips: Sesuaikan kode di atas dengan lembaran kertas barcode token fisik yang Anda berikan ke pemilih.
+                </p>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; margin-top: 2rem;">
+                <button type="submit" class="btn btn-primary" style="flex-grow: 1; padding: 0.85rem;" {% if not tokens %}disabled{% endif %}>
+                    ✓ Konfirmasi Penyerahan
+                </button>
+                <a href="{% url 'committee_dashboard' %}?tab=token" class="btn btn-secondary" style="padding: 0.85rem;">
+                    Batal
+                </a>
+            </div>
+        </form>
+
+    </div>
+</div>
+{% endblock %}

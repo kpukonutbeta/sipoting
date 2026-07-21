@@ -1,0 +1,118 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; {% translate 'Import Google Sheets' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+  
+  <!-- Opsi 1: Google Sheets -->
+  <form action="" method="post" id="import-form">
+    {% csrf_token %}
+    <input type="hidden" name="action_type" value="import_gspread">
+    <div>
+      <fieldset class="module aligned" style="height: 100%;">
+        <h2>Opsi 1: Import DPT dari Google Sheets</h2>
+        <div class="description" style="padding: 10px; margin-bottom: 15px; background: #eef; border-left: 4px solid #79aec8; font-size: 0.95rem;">
+          <p><strong>Panduan Kolom Spreadsheet:</strong></p>
+          <ul>
+            <li>Spreadsheet harus dibagikan ke publik ("Anyone with the link can view").</li>
+            <li>Kolom wajib: <strong>Nomor Identitas</strong>, <strong>Nama Lengkap</strong>, <strong>Deskripsi (alamat/unit/kelas)</strong>.</li>
+          </ul>
+        </div>
+        
+        <div class="form-row">
+          <div>
+            <label class="required" for="id_spreadsheet_url">Google Sheets Link:</label>
+            <input type="url" name="spreadsheet_url" id="id_spreadsheet_url" class="vTextField" style="width: 90%;" placeholder="https://docs.google.com/spreadsheets/d/.../edit?usp=sharing" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label class="required" for="id_election_session">Sesi Pemilihan Tujuan:</label>
+            <select name="election_session" id="id_election_session" required>
+              {% for session in sessions %}
+                <option value="{{ session.id }}" {% if session.id == active_session.id %}selected{% endif %}>{{ session.nama }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label for="id_clear_existing">Hapus data lama:</label>
+            <input type="checkbox" name="clear_existing" id="id_clear_existing" value="1">
+            <span class="help" style="display: inline; margin-left: 5px;">Hapus DPT lama di sesi tujuan sebelum impor.</span>
+          </div>
+        </div>
+        
+        <div class="submit-row" style="margin: 0; padding: 10px 0; background: none; border: none;">
+          <input type="submit" value="Impor dari Google Sheets" class="default">
+        </div>
+      </fieldset>
+    </div>
+  </form>
+
+  <!-- Opsi 2: Copy dari Sesi Lain -->
+  <form action="" method="post" id="copy-form">
+    {% csrf_token %}
+    <input type="hidden" name="action_type" value="copy_session">
+    <div>
+      <fieldset class="module aligned" style="height: 100%;">
+        <h2>Opsi 2: Salin DPT dari Sesi Pemilihan Lain</h2>
+        <div class="description" style="padding: 10px; margin-bottom: 15px; background: #efe; border-left: 4px solid #4caf50; font-size: 0.95rem;">
+          <p><strong>Panduan Salin Sesi:</strong></p>
+          <ul>
+            <li>Salin seluruh daftar DPT dari sesi pemilihan lama yang ada di database ke sesi baru.</li>
+            <li>Foto dan deskriptor wajah akan ikut disalin agar pemilih tidak perlu registrasi wajah ulang.</li>
+          </ul>
+        </div>
+        
+        <div class="form-row">
+          <div>
+            <label class="required" for="id_source_session">Sesi Pemilihan Asal (Sumber):</label>
+            <select name="source_session" id="id_source_session" required>
+              <option value="">-- Pilih Sesi Asal --</option>
+              {% for session in sessions %}
+                <option value="{{ session.id }}">{{ session.nama }} ({{ session.get_status_display }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label class="required" for="id_target_session">Sesi Pemilihan Tujuan:</label>
+            <select name="target_session" id="id_target_session" required>
+              {% for session in sessions %}
+                <option value="{{ session.id }}" {% if session.id == active_session.id %}selected{% endif %}>{{ session.nama }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label for="id_clear_target_existing">Hapus data lama:</label>
+            <input type="checkbox" name="clear_existing" id="id_clear_target_existing" value="1">
+            <span class="help" style="display: inline; margin-left: 5px;">Hapus DPT lama di sesi tujuan sebelum menyalin.</span>
+          </div>
+        </div>
+        
+        <div class="submit-row" style="margin: 0; padding: 10px 0; background: none; border: none;">
+          <input type="submit" value="Salin Data DPT" class="default">
+        </div>
+      </fieldset>
+    </div>
+  </form>
+
+</div>
+{% endblock %}

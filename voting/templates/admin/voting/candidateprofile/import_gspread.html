@@ -1,0 +1,64 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; {% translate 'Import Google Sheets' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <form action="" method="post" id="import-form">
+    {% csrf_token %}
+    <div>
+      <fieldset class="module aligned">
+        <h2>Import Candidates from Google Sheets</h2>
+        <div class="description" style="padding: 10px; margin-bottom: 15px; background: #eef; border-left: 4px solid #79aec8; font-size: 0.95rem;">
+          <p><strong>Panduan Kolom Spreadsheet:</strong></p>
+          <ul>
+            <li>Spreadsheet harus dibagikan ke publik ("Anyone with the link can view" / "Siapa saja yang memiliki link dapat melihat").</li>
+            <li>Kolom wajib: <strong>Nama</strong>, <strong>Visi</strong>, <strong>Misi</strong>, <strong>Deskripsi kandidat (profil/prestasi/pencapaian)</strong>, <strong>Foto</strong>.</li>
+          </ul>
+        </div>
+        
+        <div class="form-row">
+          <div>
+            <label class="required" for="id_spreadsheet_url">Google Sheets Link:</label>
+            <input type="url" name="spreadsheet_url" id="id_spreadsheet_url" class="vTextField" style="width: 80%;" placeholder="https://docs.google.com/spreadsheets/d/.../edit?usp=sharing" required>
+            <div class="help">Masukkan URL lengkap dari Google Sheets yang dibagikan secara publik.</div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label class="required" for="id_election_session">Sesi Pemilihan:</label>
+            <select name="election_session" id="id_election_session" required>
+              {% for session in sessions %}
+                <option value="{{ session.id }}" {% if session.id == active_session.id %}selected{% endif %}>{{ session.nama }}</option>
+              {% endfor %}
+            </select>
+            <div class="help">Pilih Sesi Pemilihan untuk memasukkan data kandidat ini.</div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label for="id_clear_existing">Hapus data lama:</label>
+            <input type="checkbox" name="clear_existing" id="id_clear_existing" value="1">
+            <span class="help" style="display: inline; margin-left: 5px;">Hapus semua kandidat yang sudah terdaftar di sesi pemilihan terpilih sebelum mengimpor.</span>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="submit-row">
+        <input type="submit" value="Mulai Impor" class="default" style="float: left;">
+        <a href="{% url opts|admin_urlname:'changelist' %}" class="closelink" style="display: inline-block; height: 35px; line-height: 35px; background: #ddd; padding: 0 20px; border-radius: 4px; color: #333; margin-left: 10px; text-decoration: none;">Batal</a>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

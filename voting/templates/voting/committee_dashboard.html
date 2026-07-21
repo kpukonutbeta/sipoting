@@ -122,6 +122,12 @@
                                 🔒 Tutup & Arsipkan Pemilihan
                             </button>
                         </form>
+                        <form method="POST" action="{% url 'trigger_replay' %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-warning btn-sm">
+                                🎆 Putar Ulang Animasi Hasil (Replay)
+                            </button>
+                        </form>
                         <form method="POST" action="{% url 'reset_voting_session' %}">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-danger btn-sm" style="background: var(--color-danger);" onclick="return confirm('WARNING: Tindakan ini akan mengulangi pemungutan suara! Seluruh hasil suara masuk akan di-reset, token lama dihapus, dan token baru akan digenerate otomatis. Status kehadiran pemilih juga akan kembali kosong. Apakah Anda yakin?');">
@@ -180,13 +186,13 @@
                     <tbody>
                         {% for voter in voters_list %}
                             <tr>
-                                <td style="font-family: monospace; font-weight: 600;">{{ voter.nomor_identitas|default:"-" }}</td>
+                                <td style="font-family: monospace; font-weight: 600;">{{ voter.voter.nomor_identitas|default:"-" }}</td>
                                 <td>
-                                    <div style="font-weight: 600;">{{ voter.nama_lengkap }}</div>
-                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.email|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
+                                    <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.email|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
                                 </td>
                                 <td style="text-align: center;">
-                                    {% if voter.face_descriptor %}
+                                    {% if voter.voter.face_descriptor %}
                                         <span class="badge badge-voted" style="background: rgba(16, 185, 129, 0.15); color: #34d399;">✓ Terdaftar</span>
                                     {% else %}
                                         <span class="badge badge-registered" style="background: rgba(239, 68, 68, 0.15); color: #f87171;">Belum Terdaftar</span>
@@ -196,7 +202,7 @@
                                     <input type="checkbox" onchange="toggleExcluded('{{ voter.id }}', this.checked)" {% if voter.is_excluded %}checked{% endif %} style="width: 1.2rem; height: 1.2rem; cursor: pointer;">
                                 </td>
                                 <td style="text-align: right;">
-                                    {% if not voter.face_descriptor %}
+                                    {% if not voter.voter.face_descriptor %}
                                         {% if session.status == 'voter_reg' or session.status == 'preparation' or session.status == 'voting' %}
                                             <a href="{% url 'committee_verify_presence' voter.id %}" class="btn btn-warning btn-sm">
                                                 🎯 Verifikasi Wajah
@@ -309,10 +315,10 @@
                     <tbody>
                         {% for voter in voters_list %}
                             <tr>
-                                <td style="font-family: monospace; font-weight: 600;">{{ voter.nomor_identitas|default:"-" }}</td>
+                                <td style="font-family: monospace; font-weight: 600;">{{ voter.voter.nomor_identitas|default:"-" }}</td>
                                 <td>
-                                    <div style="font-weight: 600;">{{ voter.nama_lengkap }}</div>
-                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.email|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
+                                    <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.email|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
                                 </td>
                                 <td>
                                     <span class="badge badge-{{ voter.status_pemilih }}">
@@ -362,12 +368,12 @@
                     </thead>
                     <tbody>
                         {% for voter in present_voters %}
-                            <tr>
-                                <td>
-                                    <div style="font-weight: 600;">{{ voter.nama_lengkap }}</div>
-                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.deskripsi|default:"-" }}</div>
-                                </td>
-                                <td style="font-family: monospace;">{{ voter.nomor_identitas }}</td>
+                             <tr>
+                                 <td>
+                                     <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
+                                     <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.deskripsi|default:"-" }}</div>
+                                 </td>
+                                 <td style="font-family: monospace;">{{ voter.voter.nomor_identitas }}</td>
                                 <td>
                                     <span class="badge badge-present">Hadir (Mengantre)</span>
                                 </td>
@@ -500,10 +506,10 @@
                             {% if voter.status_pemilih == 'token_given' or voter.status_pemilih == 'voted' %}
                                 <tr>
                                     <td>
-                                        <div style="font-weight: 600;">{{ voter.nama_lengkap }}</div>
-                                        <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.email|default:"-" }}</div>
+                                        <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
+                                        <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.email|default:"-" }}</div>
                                     </td>
-                                    <td style="font-family: monospace;">{{ voter.nomor_identitas }}</td>
+                                    <td style="font-family: monospace;">{{ voter.voter.nomor_identitas }}</td>
                                     <td>
                                         <span class="badge badge-{{ voter.status_pemilih }}">
                                             {{ voter.get_status_pemilih_display }}

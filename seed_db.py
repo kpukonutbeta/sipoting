@@ -6,7 +6,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'sipoting.settings')
 django.setup()
 
 from django.contrib.auth import get_user_model
-from voting.models import CustomUser, CandidateProfile, VoterProfile, ElectionSession
+from voting.models import CustomUser, CandidateProfile, VoterProfile, ElectionSession, VoterMaster
 from django.utils import timezone
 from datetime import timedelta
 
@@ -112,12 +112,18 @@ def seed():
     ]
     
     for username, email, nama, nik in voters_data:
-        profile, profile_created = VoterProfile.objects.get_or_create(
-            election_session=session,
+        voter, voter_created = VoterMaster.objects.get_or_create(
             nomor_identitas=nik,
             defaults={
                 'nama_lengkap': nama,
                 'email': email,
+            }
+        )
+        
+        profile, profile_created = VoterProfile.objects.get_or_create(
+            election_session=session,
+            voter=voter,
+            defaults={
                 'status_pemilih': 'registered'
             }
         )

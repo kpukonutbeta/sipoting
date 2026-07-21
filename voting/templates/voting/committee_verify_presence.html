@@ -9,14 +9,14 @@
         <div style="text-align: center; margin-bottom: 2rem;">
             <div style="font-size: 3rem; margin-bottom: 0.5rem;">🔍</div>
             <h2 style="font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em;">
-                {% if voter.face_descriptor %}
+                {% if voter.voter.face_descriptor %}
                     Verifikasi Wajah Pemilih
                 {% else %}
                     Registrasi Wajah Pemilih (DPT)
                 {% endif %}
             </h2>
             <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.25rem;">
-                {% if voter.face_descriptor %}
+                {% if voter.voter.face_descriptor %}
                     Pemindaian biometrik untuk mencocokkan wajah pemilih saat registrasi kehadiran TPS.
                 {% else %}
                     Pemilih ini belum memiliki data biometrik. Lakukan pemindaian wajah untuk mengaktifkan status pemilih.
@@ -59,12 +59,12 @@
             <div style="background: rgba(100, 116, 139, 0.05); padding: 1.25rem; border-radius: 0.85rem; border: 1px solid var(--border-color); margin-bottom: 2rem;">
                 <table style="width: 100%; border-collapse: collapse; border: none;">
                     <tr style="background: transparent;">
-                        <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none; width: 35%;">Nomor Identitas (NISN)</td>
-                        <td style="padding: 0.4rem 0; font-weight: 700; font-size: 0.95rem; border: none; font-family: monospace;">: {{ voter.nomor_identitas }}</td>
+                        <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none; width: 35%;">Nomor Identitas (NIK / NIP / NISN)</td>
+                        <td style="padding: 0.4rem 0; font-weight: 700; font-size: 0.95rem; border: none; font-family: monospace;">: {{ voter.voter.nomor_identitas }}</td>
                     </tr>
                     <tr style="background: transparent;">
                         <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none;">Nama Lengkap</td>
-                        <td style="padding: 0.4rem 0; font-weight: 700; font-size: 0.95rem; border: none;">: {{ voter.nama_lengkap }}</td>
+                        <td style="padding: 0.4rem 0; font-weight: 700; font-size: 0.95rem; border: none;">: {{ voter.voter.nama_lengkap }}</td>
                     </tr>
                     <tr style="background: transparent;">
                         <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none;">Deskripsi / Jabatan</td>
@@ -135,10 +135,10 @@
     const inputDescriptor = document.getElementById('id_face_descriptor');
 
     // Check if voter has a registered descriptor
-    const hasRegisteredFace = {% if voter.face_descriptor %}true{% else %}false{% endif %};
+    const hasRegisteredFace = {% if voter.voter.face_descriptor %}true{% else %}false{% endif %};
     let registeredDescriptor = null;
     if (hasRegisteredFace) {
-        const registeredDescriptorRaw = JSON.parse('{{ voter.face_descriptor|safe }}');
+        const registeredDescriptorRaw = JSON.parse('{{ voter.voter.face_descriptor|safe }}');
         registeredDescriptor = new Float32Array(registeredDescriptorRaw);
     }
 

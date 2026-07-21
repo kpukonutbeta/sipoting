@@ -3,21 +3,113 @@
 {% block title %}Hasil Pemilu LUBERJURDIL - SIPOTING{% endblock %}
 
 {% block content %}
-<div class="animated">
+<!-- Countdown Overlay (Hidden by Default) -->
+<div id="countdown-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); z-index: 9999; flex-direction: column; justify-content: center; align-items: center; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+    <div style="text-align: center; max-width: 500px; padding: 2rem;">
+        <div style="font-size: 1.25rem; color: #6366f1; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 1rem;">Mempublikasikan Hasil Pemungutan Suara</div>
+        <div id="countdown-timer" style="font-size: 8rem; font-weight: 900; color: #fff; text-shadow: 0 0 40px rgba(99, 102, 241, 0.6); font-family: monospace; line-height: 1; margin-bottom: 1.5rem; transition: transform 0.2s ease;">10</div>
+        <div style="font-size: 1.1rem; color: var(--text-secondary); margin-bottom: 2rem;">Menghitung mundur untuk merekonstruksi kotak suara digital...</div>
+        <div style="width: 150px; height: 4px; background: rgba(99, 102, 241, 0.2); margin: 0 auto; border-radius: 2px; overflow: hidden;">
+            <div id="countdown-bar" style="height: 100%; width: 100%; background: #6366f1; transition: width 0.1s linear;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="animated" style="display: flex; flex-direction: column;">
     
     <!-- Results Header -->
-    <div style="text-align: center; margin-bottom: 3rem;">
+    <div style="order: 1; text-align: center; margin-bottom: 3rem;">
         <h1 style="font-size: 2.25rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.5rem;">Hasil Pemilihan Umum</h1>
         <p style="color: var(--text-secondary); font-size: 1rem; max-width: 600px; margin: 0 auto;">
             Hasil rekapitulasi suara {{ config.nama }}.
         </p>
         
-        {% if not config.is_published and is_committee_viewer %}
+        {% if config.status != 'published' and is_committee_viewer %}
             <span class="badge badge-present" style="font-size: 0.9rem; padding: 0.5rem 1rem; margin-top: 1rem;">
                 ⚠️ TAMPILAN DRAFT (BELUM DIPUBLIKASIKAN KE PUBLIK)
             </span>
         {% endif %}
+        
+        {% if config.status == 'published' and is_committee_viewer %}
+            <div style="margin-top: 1rem;">
+                <button onclick="sessionStorage.removeItem(sessionKey); location.reload();" class="btn btn-warning btn-sm" style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                    🎆 Putar Ulang Animasi Hasil
+                </button>
+            </div>
+        {% endif %}
     </div>
+
+    <!-- Integrity Validation Cards & Progress (Always Visible, order changes when published) -->
+    <div id="integrity-stats-content" style="order: {% if config.status == 'published' %}3{% else %}2{% endif %};">
+        <!-- Integrity Validation Cards -->
+        <h2 style="font-size: 1.5rem; font-weight: 700; margin-top: 1rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; letter-spacing: -0.01em;">
+            🛡️ Validasi Integritas Data TPS (Jujur & Adil)
+        </h2>
+        <div class="grid-cols-3" style="margin-bottom: 2.5rem; gap: 1.5rem;">
+            <!-- Card 1 -->
+            <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">DPT Masuk TPS (Hadir/Token/Memilih)</div>
+                <div id="stat-tps-voters" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ tps_registered_voters }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Total pemilih yang terverifikasi kehadiran fisik</div>
+            </div>
+            <!-- Card 2 -->
+            <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Token Terpakai</div>
+                <div id="stat-used-tokens" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ used_tokens_count }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Jumlah token fisik unik yang telah dicoblos</div>
+            </div>
+            <!-- Card 3 -->
+            <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Total Suara Anonim Masuk</div>
+                <div id="stat-total-votes" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ total_votes_count }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Total suara terenkripsi di dalam kotak suara</div>
+            </div>
+        </div>
+
+        <!-- Live Progress Bar -->
+        <div class="card" style="margin-bottom: 3rem; background: rgba(16, 185, 129, 0.02); border: 1px solid rgba(16, 185, 129, 0.15); padding: 1.75rem; border-radius: 1rem; box-shadow: var(--shadow-lg);">
+            <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; margin-top: 0;">
+                <span style="display: flex; align-items: center; gap: 0.5rem;">📈 Progres Jalannya Pemungutan Suara</span>
+                <span id="live-indicator" style="font-size: 0.75rem; font-weight: 700; background: rgba(16, 185, 129, 0.15); color: #34d399; padding: 0.35rem 0.75rem; border-radius: 9999px; display: flex; align-items: center; gap: 0.4rem; border: 1px solid rgba(16, 185, 129, 0.25);">
+                    <span class="pulse-dot" style="width: 8px; height: 8px; background: #10b981; border-radius: 50%; display: inline-block;"></span> MONITORING REAL-TIME
+                </span>
+            </h3>
+            
+            <div class="grid-cols-3" style="gap: 1.5rem;">
+                <div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; display: flex; justify-content: space-between; font-weight: 500;">
+                        <span>Registrasi Kehadiran TPS:</span>
+                        <strong id="progress-reg-text" style="color: var(--text-primary);">{% widthratio tps_registered_voters total_dpt 100 %}% ({{ tps_registered_voters }}/{{ total_dpt }})</strong>
+                    </div>
+                    <div style="background: rgba(255, 255, 255, 0.05); height: 8px; border-radius: 9999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.02);">
+                        <div id="progress-reg-bar" style="background: linear-gradient(90deg, #3b82f6, #60a5fa); height: 100%; width: {% widthratio tps_registered_voters total_dpt 100 %}%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 9999px;"></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; display: flex; justify-content: space-between; font-weight: 500;">
+                        <span>Penyerahan Token Fisik:</span>
+                        <strong id="progress-token-text" style="color: var(--text-primary);">{% widthratio distributed_tokens_count total_dpt 100 %}% ({{ distributed_tokens_count }}/{{ total_dpt }})</strong>
+                    </div>
+                    <div style="background: rgba(255, 255, 255, 0.05); height: 8px; border-radius: 9999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.02);">
+                        <div id="progress-token-bar" style="background: linear-gradient(90deg, #f59e0b, #fbbf24); height: 100%; width: {% widthratio distributed_tokens_count total_dpt 100 %}%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 9999px;"></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; display: flex; justify-content: space-between; font-weight: 500;">
+                        <span>Selesai Memilih (Coblos):</span>
+                        <strong id="progress-vote-text" style="color: var(--text-primary);">{% widthratio used_tokens_count total_dpt 100 %}% ({{ used_tokens_count }}/{{ total_dpt }})</strong>
+                    </div>
+                    <div style="background: rgba(255, 255, 255, 0.05); height: 8px; border-radius: 9999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.02);">
+                        <div id="progress-vote-bar" style="background: linear-gradient(90deg, #10b981, #34d399); height: 100%; width: {% widthratio used_tokens_count total_dpt 100 %}%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 9999px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div> <!-- end integrity-stats-content -->
+
+    <!-- Wrapped Candidate Results Content (Hidden until published/reconstructed) -->
+    {% if config.status == 'published' or is_committee_viewer %}
+    <div id="results-published-content" style="order: {% if config.status == 'published' %}2{% else %}3{% endif %}; display: none;">
 
     <!-- Quick Stats -->
     <div class="card" style="margin-bottom: 2.5rem; background: rgba(99, 102, 241, 0.02);">
@@ -98,10 +190,17 @@
     </div>
 
     <!-- Candidate Detailed Cards -->
-    <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">Perolehan Suara Tiap Kandidat</h2>
+    <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; letter-spacing: -0.01em;">Perolehan Suara Tiap Kandidat</h2>
+    {% if config.status != 'published' %}
+        <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); color: #fbbf24; padding: 0.75rem 1.25rem; border-radius: 0.75rem; margin-bottom: 1.5rem; font-size: 0.875rem; font-weight: 500; display: inline-block;">
+            ⚠️ Hasil perolehan suara di bawah ini bersifat rahasia sementara dan belum dipublikasikan kepada publik.
+        </div>
+    {% else %}
+        <div style="margin-bottom: 1.5rem;"></div>
+    {% endif %}
     <div class="grid-cols-2">
         {% for candidate in candidates %}
-            <div class="card candidate-card animated" style="animation-delay: {{ forloop.counter0 }}00ms; display: flex; flex-direction: row; text-align: left; align-items: center; gap: 1.5rem; padding: 1.5rem;">
+            <div class="card candidate-card animated" data-candidate-id="{{ candidate.id }}" style="animation-delay: {{ forloop.counter0 }}00ms; display: flex; flex-direction: row; text-align: left; align-items: center; gap: 1.5rem; padding: 1.5rem;">
                 
                 <!-- Candidate ballot photo & order -->
                 <div style="display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 120px;">
@@ -122,18 +221,18 @@
                     <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;">{{ candidate.nama_lengkap }}</h3>
                     <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
                     
-                    <div style="font-size: 1.75rem; font-weight: 800; color: var(--color-primary); margin-bottom: 0.25rem;">
+                    <div class="candidate-vote-text" style="font-size: 1.75rem; font-weight: 800; color: var(--color-primary); margin-bottom: 0.25rem;">
                         {{ candidate.vote_count }} Suara
                     </div>
 
                     <!-- Progress bar for percentage -->
                     <div style="background: rgba(255, 255, 255, 0.05); height: 8px; border-radius: 9999px; overflow: hidden; margin-bottom: 0.25rem;">
-                        <div style="background: var(--color-primary); height: 100%; width: {% if total_valid_votes > 0 %}{% widthratio candidate.vote_count total_valid_votes 100 %}{% else %}0{% endif %}%;"></div>
+                        <div class="candidate-progress-bar" style="background: var(--color-primary); height: 100%; width: {% if total_valid_votes > 0 %}{% widthratio candidate.vote_count total_valid_votes 100 %}{% else %}0{% endif %}%;"></div>
                     </div>
                     
                     <div style="font-size: 0.85rem; color: var(--text-secondary); display: flex; justify-content: space-between;">
                         <span>Persentase Suara:</span>
-                        <strong>
+                        <strong class="candidate-pct-text">
                             {% if total_valid_votes > 0 %}
                                 {% widthratio candidate.vote_count total_valid_votes 100 %}%
                             {% else %}
@@ -146,62 +245,380 @@
             </div>
         {% endfor %}
     </div>
+    </div> <!-- end results-published-content -->
+    {% endif %}
 
 </div>
 {% endblock %}
 
 {% block extra_js %}
-{% if total_valid_votes > 0 %}
+<style>
+    @keyframes pulse {
+        0% { transform: scale(0.95); opacity: 0.5; }
+        50% { transform: scale(1.1); opacity: 1; }
+        100% { transform: scale(0.95); opacity: 0.5; }
+    }
+    .pulse-dot {
+        animation: pulse 1.8s infinite ease-in-out;
+    }
+</style>
+
 <!-- Import Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    const ctx = document.getElementById('resultsChart').getContext('2d');
-    
-    // Parse labels and votes passed from Python
-    const chartLabels = {{ chart_labels|safe }};
-    const chartVotes = {{ chart_votes|safe }};
 
-    new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-            labels: chartLabels,
-            datasets: [{
-                data: chartVotes,
-                backgroundColor: [
-                    '#6366f1', // Indigo
-                    '#10b981', // Emerald
-                    '#f59e0b', // Amber
-                    '#f43f5e', // Rose
-                    '#3b82f6', // Blue
-                ],
-                borderWidth: 2,
-                borderColor: '#1e293b'
-            }]
+<script>
+    // 1. Web Audio API Sound Synthesizer
+    class SoundSynth {
+        constructor() {
+            this.ctx = null;
+        }
+        init() {
+            if (!this.ctx) {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+        beep(freq, duration, type='sine', gainVal=0.08) {
+            try {
+                this.init();
+                if (!this.ctx) return;
+                
+                // Resume AudioContext if suspended (browser security)
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            } catch (e) {
+                console.error("Audio beep error:", e);
+            }
+        }
+        playTick() {
+            this.beep(850, 0.05, 'triangle', 0.05);
+        }
+        playCountdownBeep() {
+            this.beep(480, 0.15, 'sine', 0.12);
+        }
+        playFinalChime() {
+            this.beep(523.25, 0.3, 'sine', 0.1); // C5
+            setTimeout(() => this.beep(659.25, 0.3, 'sine', 0.1), 100); // E5
+            setTimeout(() => this.beep(783.99, 0.3, 'sine', 0.1), 200); // G5
+            setTimeout(() => this.beep(1046.50, 0.5, 'sine', 0.1), 300); // C6
+        }
+    }
+    const audio = new SoundSynth();
+
+    // 2. Constants and Context variables
+    const sessionStatus = "{{ config.status }}";
+    const sessionKey = "anim_played_{{ config.id }}";
+    const initialAnimationToken = "{{ animation_token }}";
+    
+    if (!sessionStorage.getItem('processed_animation_token')) {
+        sessionStorage.setItem('processed_animation_token', initialAnimationToken || "0");
+    }
+    const votesSequence = {{ votes_sequence|safe }};
+    const candidatesData = [
+        {% for candidate in candidates %}
+        {
+            id: {{ candidate.id }},
+            nomorUrut: {{ candidate.nomor_urut }},
+            nama: "{{ candidate.nama_lengkap|escapejs }}",
+            finalVotes: {{ candidate.vote_count }}
         },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: {
-                    display: false // Hide default legend since we list them in cards
+        {% endfor %}
+    ];
+
+    let chartInstance = null;
+
+    // Helper to format chart colors
+    const chartColors = ['#6366f1', '#10b981', '#f59e0b', '#f43f5e', '#3b82f6'];
+
+    // 3. Initialize doughnut chart
+    function initChart(initialData) {
+        const canvas = document.getElementById('resultsChart');
+        if (!canvas) return;
+        
+        const ctx = canvas.getContext('2d');
+        const labels = candidatesData.map(c => `No. ${c.nomorUrut} - ${c.nama}`);
+        
+        chartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: initialData,
+                    backgroundColor: chartColors.slice(0, candidatesData.length),
+                    borderWidth: 2,
+                    borderColor: '#1e293b'
+                }]
+            },
+            options: {
+                responsive: true,
+                animation: {
+                    duration: 200 // Faster chart updates during reconstruction
                 },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            let label = context.label || '';
-                            if (label) {
-                                label += ': ';
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                if (label) label += ': ';
+                                if (context.parsed !== null) label += context.parsed + ' Suara';
+                                return label;
                             }
-                            if (context.parsed !== null) {
-                                label += context.parsed + ' Suara';
-                            }
-                            return label;
                         }
                     }
-                }
-            },
-            cutout: '70%'
+                },
+                cutout: '70%'
+            }
+        });
+    }
+
+    // Helper to animate integer counters
+    function animateValueChange(el, newValue, targetColor) {
+        if (!el) return;
+        const curVal = el.innerText.trim();
+        if (curVal !== String(newValue)) {
+            el.style.transform = 'scale(1.15)';
+            el.style.color = '#34d399'; // Highlight green momentarily
+            setTimeout(() => {
+                el.innerText = newValue;
+                el.style.transform = 'scale(1)';
+                el.style.color = targetColor;
+            }, 150);
+        } else {
+            el.style.color = targetColor;
         }
-    });
+    }
+
+    // 4. Regular polling function
+    function updateDashboard() {
+        fetch('{% url "api_integrity_stats" %}')
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Check if status transitioned to published in real time!
+                    if (data.session_status === 'published' && sessionStatus !== 'published' && !sessionStorage.getItem(sessionKey)) {
+                        location.reload(); // Refresh page to trigger the countdown experience!
+                        return;
+                    }
+
+                    // Check if panitia remotely triggered an animation replay!
+                    if (data.animation_token && data.animation_token !== "0" && data.animation_token !== sessionStorage.getItem('processed_animation_token')) {
+                        sessionStorage.setItem('processed_animation_token', data.animation_token);
+                        sessionStorage.removeItem(sessionKey);
+                        location.reload();
+                        return;
+                    }
+
+                    const statTpsVoters = document.getElementById('stat-tps-voters');
+                    const statUsedTokens = document.getElementById('stat-used-tokens');
+                    const statTotalVotes = document.getElementById('stat-total-votes');
+                    
+                    const progressRegText = document.getElementById('progress-reg-text');
+                    const progressRegBar = document.getElementById('progress-reg-bar');
+                    const progressTokenText = document.getElementById('progress-token-text');
+                    const progressTokenBar = document.getElementById('progress-token-bar');
+                    const progressVoteText = document.getElementById('progress-vote-text');
+                    const progressVoteBar = document.getElementById('progress-vote-bar');
+
+                    const color = data.integrity_ok ? '#10b981' : '#ff4a5a';
+                    
+                    animateValueChange(statTpsVoters, data.tps_registered_voters, color);
+                    animateValueChange(statUsedTokens, data.used_tokens_count, color);
+                    animateValueChange(statTotalVotes, data.total_votes_count, color);
+                    
+                    const totalDPT = data.total_dpt || 1;
+                    const presencePct = Math.round((data.tps_registered_voters / totalDPT) * 100);
+                    
+                    const tokenCount = Math.max(data.distributed_tokens_count || 0, data.used_tokens_count || 0);
+                    const tokenPct = Math.round((tokenCount / totalDPT) * 100);
+                    
+                    const votePct = Math.round((data.used_tokens_count / totalDPT) * 100);
+
+                    // Update Text & Bars safely
+                    if (progressRegText) progressRegText.innerText = `${presencePct}% (${data.tps_registered_voters}/${data.total_dpt})`;
+                    if (progressRegBar) progressRegBar.style.width = `${presencePct}%`;
+
+                    if (progressTokenText) progressTokenText.innerText = `${tokenPct}% (${tokenCount}/${data.total_dpt})`;
+                    if (progressTokenBar) progressTokenBar.style.width = `${tokenPct}%`;
+
+                    if (progressVoteText) progressVoteText.innerText = `${votePct}% (${data.used_tokens_count}/${data.total_dpt})`;
+                    if (progressVoteBar) progressVoteBar.style.width = `${votePct}%`;
+                }
+            })
+            .catch(err => console.error("Error fetching stats:", err));
+    }
+
+    // 5. Unconditional Global Polling (Runs every 3 seconds continuously)
+    updateDashboard();
+    setInterval(updateDashboard, 3000);
+
+    // 6. Layout & Animation Execution Flow
+    // 6. Layout & Animation Execution Flow
+    function initResultsDashboard() {
+        const publishedContent = document.getElementById('results-published-content');
+        const integrityStatsContent = document.getElementById('integrity-stats-content');
+
+        // Layout ordering (Perolehan Suara on top when published, Integrity/Progress on top when not published)
+        if (sessionStatus !== 'published') {
+            if (publishedContent) publishedContent.style.order = '3';
+            if (integrityStatsContent) integrityStatsContent.style.order = '2';
+            return;
+        }
+
+        // If published: set ordering
+        if (publishedContent) publishedContent.style.order = '2';
+        if (integrityStatsContent) integrityStatsContent.style.order = '3';
+
+        // If published and already witnessed the animation, show results immediately
+        if (sessionStorage.getItem(sessionKey) === 'true') {
+            if (publishedContent) publishedContent.style.display = 'block';
+            initChart(candidatesData.map(c => c.finalVotes));
+            return;
+        }
+
+        // Otherwise: Run the Countdown & Reconstruction Animation experience!
+        runCountdownExperience();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener("DOMContentLoaded", initResultsDashboard);
+    } else {
+        initResultsDashboard();
+    }
+
+    // 7. Countdown Overlay Logic
+    function runCountdownExperience() {
+        const countdownOverlay = document.getElementById('countdown-overlay');
+        const countdownTimer = document.getElementById('countdown-timer');
+        const countdownBar = document.getElementById('countdown-bar');
+        const publishedContent = document.getElementById('results-published-content');
+
+        if (!countdownOverlay) return;
+        countdownOverlay.style.display = 'flex';
+        
+        let secondsLeft = 10;
+        if (countdownTimer) countdownTimer.innerText = secondsLeft;
+        if (countdownBar) countdownBar.style.width = '100%';
+
+        const timerInterval = setInterval(() => {
+            secondsLeft -= 1;
+            
+            // Beep sound
+            audio.playCountdownBeep();
+            
+            // Update UI
+            if (countdownTimer) {
+                countdownTimer.innerText = secondsLeft;
+                countdownTimer.style.transform = 'scale(1.3)';
+                setTimeout(() => {
+                    countdownTimer.style.transform = 'scale(1)';
+                }, 100);
+            }
+            
+            if (countdownBar) {
+                countdownBar.style.width = `${(secondsLeft / 10) * 100}%`;
+            }
+
+            if (secondsLeft <= 0) {
+                clearInterval(timerInterval);
+                audio.playFinalChime();
+                
+                // Hide overlay and reveal page
+                countdownOverlay.style.display = 'none';
+                if (publishedContent) publishedContent.style.display = 'block';
+                
+                // Start sequential vote reconstruction
+                runVoteReconstruction();
+            }
+        }, 1000);
+    }
+
+    // 7. Vote Reconstruction Animation
+    function runVoteReconstruction() {
+        // Initialize DOM candidate counts and bars at 0
+        candidatesData.forEach(c => {
+            const card = document.querySelector(`[data-candidate-id="${c.id}"]`);
+            if (card) {
+                card.querySelector('.candidate-vote-text').innerText = '0 Suara';
+                card.querySelector('.candidate-progress-bar').style.width = '0%';
+                card.querySelector('.candidate-pct-text').innerText = '0%';
+            }
+        });
+
+        // Initialize Chart.js with all 0s
+        initChart(candidatesData.map(() => 0));
+
+        let currentVoteIndex = 0;
+        const totalVotes = votesSequence.length;
+        
+        // Dynamically scale speed so the animation takes between 3 to 6 seconds
+        const stepInterval = Math.max(80, Math.min(400, 4500 / (totalVotes || 1)));
+
+        // Temporary tracking of counts during reconstruction
+        const reconstructionCounts = {};
+        candidatesData.forEach(c => { reconstructionCounts[c.id] = 0; });
+
+        const reconstructionTimer = setInterval(() => {
+            if (currentVoteIndex >= totalVotes) {
+                clearInterval(reconstructionTimer);
+                
+                // Complete: save to sessionStorage and start regular integrity checks
+                sessionStorage.setItem(sessionKey, 'true');
+                updateDashboard();
+                setInterval(updateDashboard, 3000);
+                return;
+            }
+
+            // Process next vote
+            const candidateId = votesSequence[currentVoteIndex];
+            if (candidateId in reconstructionCounts) {
+                reconstructionCounts[candidateId] += 1;
+                audio.playTick();
+            }
+
+            // Recalculate intermediate total valid votes
+            const currentTotalValid = Object.values(reconstructionCounts).reduce((a, b) => a + b, 0);
+
+            // Update DOM candidate cards
+            candidatesData.forEach(c => {
+                const card = document.querySelector(`[data-candidate-id="${c.id}"]`);
+                if (card) {
+                    const votes = reconstructionCounts[c.id];
+                    const pct = currentTotalValid > 0 ? Math.round((votes / currentTotalValid) * 100) : 0;
+                    
+                    card.querySelector('.candidate-vote-text').innerText = `${votes} Suara`;
+                    card.querySelector('.candidate-progress-bar').style.width = `${pct}%`;
+                    card.querySelector('.candidate-pct-text').innerText = `${pct}%`;
+                }
+            });
+
+            // Update doughnut chart
+            if (chartInstance) {
+                const newData = candidatesData.map(c => reconstructionCounts[c.id]);
+                chartInstance.data.datasets[0].data = newData;
+                chartInstance.update();
+            }
+
+            // Update intermediate total valid votes label on Summary Card
+            const summaryTotalLabel = document.querySelector('#results-published-content strong[style*="font-size: 1.75rem"]');
+            if (summaryTotalLabel) {
+                summaryTotalLabel.innerText = `${currentTotalValid} Suara`;
+            }
+
+            currentVoteIndex += 1;
+        }, stepInterval);
+    }
 </script>
-{% endif %}
 {% endblock %}

@@ -7,8 +7,8 @@ User = get_user_model()
 class CommitteeVoterRegisterForm(forms.ModelForm):
     nomor_identitas = forms.CharField(
         max_length=50, 
-        label="Nomor Identitas (NISN)", 
-        widget=forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'Masukkan NISN Pemilih'})
+        label="Nomor Identitas (NIK / NIP / NISN)", 
+        widget=forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'Masukkan NIK / NIP / NISN Pemilih'})
     )
     nama_lengkap = forms.CharField(
         max_length=150,
@@ -28,20 +28,36 @@ class CommitteeVoterRegisterForm(forms.ModelForm):
 
     class Meta:
         model = VoterProfile
-        fields = ['nomor_identitas', 'nama_lengkap', 'deskripsi', 'face_descriptor']
+        fields = ['deskripsi']
 
     def clean_nomor_identitas(self):
-        nisn = self.cleaned_data.get('nomor_identitas').strip()
+        nik = self.cleaned_data.get('nomor_identitas').strip()
         active_session = ElectionSession.get_active_session()
-        if VoterProfile.objects.filter(election_session=active_session, nomor_identitas=nisn).exists():
-            raise forms.ValidationError("NISN ini sudah terdaftar di pemilihan saat ini.")
-        return nisn
+        if VoterProfile.objects.filter(election_session=active_session, voter__nomor_identitas=nik).exists():
+            raise forms.ValidationError("Nomor identitas ini sudah terdaftar di pemilihan saat ini.")
+        return nik
 
     def clean_face_descriptor(self):
         return self.cleaned_data.get('face_descriptor', '').strip()
 
     def save(self, commit=True):
+        from .models import VoterMaster
+        nik = self.cleaned_data.get('nomor_identitas')
+        nama = self.cleaned_data.get('nama_lengkap')
+        face = self.cleaned_data.get('face_descriptor')
+        
+        voter, created = VoterMaster.objects.update_or_create(
+            nomor_identitas=nik,
+            defaults={
+                'nama_lengkap': nama,
+            }
+        )
+        if face:
+            voter.face_descriptor = face
+            voter.save()
+
         profile = super().save(commit=False)
+        profile.voter = voter
         profile.status_pemilih = 'registered'
         profile.election_session = ElectionSession.get_active_session()
         if commit:

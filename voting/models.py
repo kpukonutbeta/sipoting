@@ -67,6 +67,18 @@ class CandidateProfile(models.Model):
         unique_together = ('election_session', 'nomor_urut')
 
 
+class VoterMaster(models.Model):
+    nomor_identitas = models.CharField(max_length=50, unique=True, verbose_name="NIK/NIP/NISN")
+    nama_lengkap = models.CharField(max_length=150, verbose_name="Nama Lengkap")
+    email = models.EmailField(blank=True, null=True, verbose_name="Email")
+    photo = models.ImageField(upload_to='photos/', blank=True, null=True, verbose_name="Foto Resmi")
+    face_descriptor = models.TextField(blank=True, null=True, verbose_name="Deskriptor Wajah (JSON)")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.nama_lengkap} ({self.nomor_identitas})"
+
+
 class VoterProfile(models.Model):
     STATUS_CHOICES = (
         ('registered', 'Terdaftar'),
@@ -75,18 +87,19 @@ class VoterProfile(models.Model):
         ('voted', 'Selesai Memilih'),
     )
     election_session = models.ForeignKey(ElectionSession, on_delete=models.CASCADE, related_name='voters')
-    nomor_identitas = models.CharField(max_length=50, unique=True, verbose_name="NISN/NIK")
-    nama_lengkap = models.CharField(max_length=150, verbose_name="Nama Lengkap")
-    email = models.EmailField(blank=True, null=True, verbose_name="Email")
-    photo = models.ImageField(upload_to='photos/', blank=True, null=True, verbose_name="Foto")
+    voter = models.ForeignKey(VoterMaster, on_delete=models.CASCADE, related_name='profiles', null=True, blank=True)
     deskripsi = models.TextField(blank=True, null=True, verbose_name="Deskripsi/Kelas")
-    face_descriptor = models.TextField(blank=True, null=True, verbose_name="Deskriptor Wajah (JSON)")
     status_pemilih = models.CharField(max_length=20, choices=STATUS_CHOICES, default='registered')
     is_excluded = models.BooleanField(default=False, verbose_name="Dikecualikan")
 
     def __str__(self):
         desc = f" ({self.deskripsi})" if self.deskripsi else ""
-        return f"{self.nama_lengkap} (NISN: {self.nomor_identitas or '-'}){desc}"
+        if self.voter:
+            return f"{self.voter.nama_lengkap} ({self.voter.nomor_identitas}){desc}"
+        return f"DPT Belum Terasosiasi (ID: {self.id}){desc}"
+
+    class Meta:
+        unique_together = ('election_session', 'voter')
 
 
 class VoteToken(models.Model):

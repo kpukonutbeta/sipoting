@@ -78,8 +78,11 @@
                 display: none !important;
             }
             body {
-                padding: 0;
-                margin: 0;
+                padding: 3px 0 0 0 !important;
+                margin: 0 !important;
+            }
+            .grid-container {
+                margin-top: 3px !important;
             }
             .token-card {
                 border-color: #000 !important;
@@ -106,7 +109,7 @@
                     <canvas class="qr-code-canvas" data-code="{{ token.code }}"></canvas>
                 </div>
                 <div class="token-code">{{ token.code }}</div>
-                <div class="token-info">Masa Aktif: Tahap Pemungutan Suara</div>
+                <div class="token-info">Sesi Pemilu: {{ token.election_session.nama }}</div>
             </div>
         {% empty %}
             <div style="grid-column: span 3; text-align: center; padding: 50px;">

@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 from datetime import timedelta
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Case, When, Value, BooleanField
 from django.contrib import messages
 from django.http import JsonResponse
 
@@ -149,11 +149,11 @@ def change_session_status(request):
                     unverified_voters = VoterProfile.objects.filter(
                         election_session=session,
                         is_excluded=False,
-                        face_descriptor__isnull=True
+                        voter__face_descriptor__isnull=True
                     ) | VoterProfile.objects.filter(
                         election_session=session,
                         is_excluded=False,
-                        face_descriptor=''
+                        voter__face_descriptor=''
                     )
                     
                     if unverified_voters.exists():
@@ -171,6 +171,21 @@ def change_session_status(request):
     return redirect('committee_dashboard')
 
 
+REPLAY_TRIGGER_TOKENS = {}
+
+@login_required
+@role_required(['committee', 'admin'])
+def trigger_replay(request):
+    import time
+    session = ElectionSession.get_active_session()
+    if session and session.status == 'published':
+        REPLAY_TRIGGER_TOKENS[session.id] = str(int(time.time() * 1000))
+        messages.success(request, "Animasi hasil pemilu berhasil dipicu untuk putar ulang!")
+    else:
+        messages.error(request, "Sesi pemilihan tidak aktif atau belum dipublikasikan.")
+    return redirect('committee_dashboard')
+
+
 @login_required
 @role_required(['committee', 'admin'])
 def generate_mass_tokens(request):
@@ -182,8 +197,8 @@ def generate_mass_tokens(request):
     # Count voters with face_descriptor registered (DPT aktif)
     active_voters_count = VoterProfile.objects.filter(
         election_session=session,
-        face_descriptor__isnull=False
-    ).exclude(face_descriptor='').count()
+        voter__face_descriptor__isnull=False
+    ).exclude(voter__face_descriptor='').count()
 
     if active_voters_count == 0:
         messages.error(request, "Belum ada DPT aktif (terverifikasi wajah) di sesi ini.")
@@ -237,9 +252,22 @@ def committee_dashboard(request):
 
     if voter_query:
         # Filter matching NIP or Name within the base queryset
-        voters_list = base_queryset.filter(nomor_identitas__icontains=voter_query) | base_queryset.filter(nama_lengkap__icontains=voter_query)
+        voters_list = base_queryset.filter(voter__nomor_identitas__icontains=voter_query) | base_queryset.filter(voter__nama_lengkap__icontains=voter_query)
     else:
         voters_list = base_queryset
+
+    # Sort: unregistered face status first, then registered, then sorted by name
+    if active_tab != 'presence':
+        voters_list = voters_list.annotate(
+            has_face=Case(
+                When(voter__face_descriptor__isnull=True, then=Value(False)),
+                When(voter__face_descriptor='', then=Value(False)),
+                default=Value(True),
+                output_field=BooleanField(),
+            )
+        ).order_by('has_face', 'voter__nama_lengkap')
+    else:
+        voters_list = voters_list.order_by('voter__nama_lengkap')
 
     # 2. Token Generator tab: list of voters marked as 'present'
     present_voters = VoterProfile.objects.filter(election_session=session, status_pemilih='present')
@@ -304,20 +332,21 @@ def committee_verify_presence(request, voter_id):
     if request.method == 'POST':
         face_descriptor = request.POST.get('face_descriptor')
         if face_descriptor:
-            voter.face_descriptor = face_descriptor
+            voter.voter.face_descriptor = face_descriptor
+            voter.voter.save()
             if session.status == 'voting':
                 voter.status_pemilih = 'present'
-                messages.success(request, f"Verifikasi wajah berhasil! Pemilih {voter.nama_lengkap} aktif (Hadir di TPS).")
+                messages.success(request, f"Verifikasi wajah berhasil! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
             else:
                 voter.status_pemilih = 'registered'
-                messages.success(request, f"Registrasi wajah berhasil untuk pemilih {voter.nama_lengkap}.")
+                messages.success(request, f"Registrasi wajah berhasil untuk pemilih {voter.voter.nama_lengkap}.")
         else:
             if session.status == 'voting':
                 voter.status_pemilih = 'present'
-                messages.success(request, f"Kehadiran berhasil dikonfirmasi (Bypass Manual)! Pemilih {voter.nama_lengkap} aktif (Hadir di TPS).")
+                messages.success(request, f"Kehadiran berhasil dikonfirmasi (Bypass Manual)! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
             else:
                 voter.status_pemilih = 'registered'
-                messages.success(request, f"Kehadiran manual terkonfirmasi untuk {voter.nama_lengkap}.")
+                messages.success(request, f"Kehadiran manual terkonfirmasi untuk {voter.voter.nama_lengkap}.")
         voter.save()
         
         if session.status == 'voting':
@@ -335,7 +364,7 @@ def mark_present(request, voter_id):
     if voter.status_pemilih == 'registered':
         voter.status_pemilih = 'present'
         voter.save()
-        messages.success(request, f"Pemilih {voter.nama_lengkap} ditandai hadir di TPS.")
+        messages.success(request, f"Pemilih {voter.voter.nama_lengkap} ditandai hadir di TPS.")
     else:
         messages.warning(request, f"Status pemilih ini sudah {voter.get_status_pemilih_display()}.")
     return redirect('/committee/?tab=presence')
@@ -365,7 +394,7 @@ def distribute_token(request, voter_id):
             voter.status_pemilih = 'token_given'
             voter.save()
             
-        messages.success(request, f"Token {token.code} berhasil diserahkan kepada pemilih {voter.nama_lengkap}.")
+        messages.success(request, f"Token {token.code} berhasil diserahkan kepada pemilih {voter.voter.nama_lengkap}.")
         
         # Display the distributed token code
         context = {
@@ -386,9 +415,9 @@ def deregister_voter(request, voter_id):
     if voter.status_pemilih == 'token_given':
         voter.status_pemilih = 'voted'
         voter.save()
-        messages.success(request, f"Pemilih {voter.nama_lengkap} berhasil dide-registrasi (ditandai Selesai).")
+        messages.success(request, f"Pemilih {voter.voter.nama_lengkap} berhasil dide-registrasi (ditandai Selesai).")
     elif voter.status_pemilih == 'voted':
-        messages.info(request, f"Pemilih {voter.nama_lengkap} sudah berstatus Selesai Memilih.")
+        messages.info(request, f"Pemilih {voter.voter.nama_lengkap} sudah berstatus Selesai Memilih.")
     else:
         messages.error(request, "Pemilih belum menerima token.")
     return redirect('/committee/?tab=monitor')
@@ -401,7 +430,7 @@ def reset_voter_status(request, voter_id):
     if voter.status_pemilih in ['present', 'token_given']:
         voter.status_pemilih = 'registered'
         voter.save()
-        messages.success(request, f"Status kehadiran pemilih {voter.nama_lengkap} berhasil direset.")
+        messages.success(request, f"Status kehadiran pemilih {voter.voter.nama_lengkap} berhasil direset.")
     else:
         messages.error(request, "Tidak bisa mereset pemilih yang sudah selesai memilih.")
     return redirect('/committee/?tab=monitor')
@@ -556,10 +585,6 @@ def results_view(request):
         return redirect('home')
 
     user_is_com = request.user.is_authenticated and (request.user.role in ['committee', 'admin'] or request.user.is_superuser)
-    
-    if session.status != 'published' and not user_is_com:
-        messages.warning(request, "Hasil pemungutan suara belum dipublikasikan oleh Panitia.")
-        return redirect('home')
 
     candidates = CandidateProfile.objects.filter(election_session=session).annotate(vote_count=Count('votes'))
     total_valid_votes = sum(c.vote_count for c in candidates)
@@ -574,6 +599,19 @@ def results_view(request):
     chart_labels = [f"No. {c.nomor_urut} - {c.nama_lengkap}" for c in candidates]
     chart_votes = [c.vote_count for c in candidates]
 
+    total_dpt = VoterProfile.objects.filter(election_session=session).count()
+    status_present = VoterProfile.objects.filter(election_session=session, status_pemilih='present').count()
+    status_token_given = VoterProfile.objects.filter(election_session=session, status_pemilih='token_given').count()
+    status_voted = VoterProfile.objects.filter(election_session=session, status_pemilih='voted').count()
+    
+    distributed_tokens_count = VoteToken.objects.filter(election_session=session, is_distributed=True).count()
+    used_tokens_count = VoteToken.objects.filter(election_session=session, is_used=True).count()
+    total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
+    
+    tps_registered_voters = max(status_present + status_token_given + status_voted, distributed_tokens_count, used_tokens_count)
+    integrity_ok = (tps_registered_voters == used_tokens_count == total_votes_count)
+    votes_sequence = list(AnonymousVote.objects.filter(election_session=session).order_by('created_at').values_list('candidate_id', flat=True))
+
     context = {
         'config': session,
         'candidates': candidates,
@@ -581,7 +619,18 @@ def results_view(request):
         'winner': winner,
         'chart_labels': chart_labels,
         'chart_votes': chart_votes,
-        'is_committee_viewer': user_is_com
+        'is_committee_viewer': user_is_com,
+        'total_dpt': total_dpt,
+        'status_present': status_present,
+        'status_token_given': status_token_given,
+        'status_voted': status_voted,
+        'tps_registered_voters': tps_registered_voters,
+        'distributed_tokens_count': distributed_tokens_count,
+        'used_tokens_count': used_tokens_count,
+        'total_votes_count': total_votes_count,
+        'integrity_ok': integrity_ok,
+        'votes_sequence': votes_sequence,
+        'animation_token': REPLAY_TRIGGER_TOKENS.get(session.id, "0"),
     }
     return render(request, 'voting/results.html', context)
 
@@ -671,4 +720,43 @@ def view_single_token(request, token_id):
     return render(request, 'voting/token_display.html', {
         'token': token,
         'back_url': back_url
+    })
+
+
+def api_integrity_stats(request):
+    session = ElectionSession.get_active_session()
+    if not session:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'No active session'
+        }, status=404)
+
+    total_dpt = VoterProfile.objects.filter(election_session=session).count()
+    status_present = VoterProfile.objects.filter(election_session=session, status_pemilih='present').count()
+    status_token_given = VoterProfile.objects.filter(election_session=session, status_pemilih='token_given').count()
+    status_voted = VoterProfile.objects.filter(election_session=session, status_pemilih='voted').count()
+    
+    distributed_tokens_count = VoteToken.objects.filter(election_session=session, is_distributed=True).count()
+    used_tokens_count = VoteToken.objects.filter(election_session=session, is_used=True).count()
+    total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
+    
+    tps_registered_voters = max(status_present + status_token_given + status_voted, distributed_tokens_count, used_tokens_count)
+    integrity_ok = (tps_registered_voters == used_tokens_count == total_votes_count)
+    votes_sequence = list(AnonymousVote.objects.filter(election_session=session).order_by('created_at').values_list('candidate_id', flat=True))
+    
+    return JsonResponse({
+        'status': 'success',
+        'session_name': session.nama,
+        'session_status': session.status,
+        'total_dpt': total_dpt,
+        'status_present': status_present,
+        'status_token_given': status_token_given,
+        'status_voted': status_voted,
+        'tps_registered_voters': tps_registered_voters,
+        'distributed_tokens_count': distributed_tokens_count,
+        'used_tokens_count': used_tokens_count,
+        'total_votes_count': total_votes_count,
+        'integrity_ok': integrity_ok,
+        'votes_sequence': votes_sequence,
+        'animation_token': REPLAY_TRIGGER_TOKENS.get(session.id, "0")
     })

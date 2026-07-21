@@ -20,6 +20,7 @@ urlpatterns = [
     path('committee/session/status/', views.change_session_status, name='change_session_status'),
     path('committee/session/generate-tokens/', views.generate_mass_tokens, name='generate_mass_tokens'),
     path('committee/session/print-tokens/', views.print_all_tokens, name='print_all_tokens'),
+    path('committee/session/trigger-replay/', views.trigger_replay, name='trigger_replay'),
     
     # Committee Dashboard & Actions
     path('committee/', views.committee_dashboard, name='committee_dashboard'),
@@ -42,4 +43,5 @@ urlpatterns = [
     
     # Election Results
     path('results/', views.results_view, name='results_view'),
+    path('api/integrity-stats/', views.api_integrity_stats, name='api_integrity_stats'),
 ]

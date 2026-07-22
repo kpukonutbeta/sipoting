@@ -1092,3 +1092,50 @@ Not Found: /favicon.ico
 [22/Jul/2026 06:44:01] "POST /committee/presence/76/verify/ HTTP/1.1" 302 0
 [22/Jul/2026 06:44:01] "GET /committee/?tab=presence HTTP/1.1" 200 34085
 [22/Jul/2026 06:44:04] "GET /committee/?tab=token HTTP/1.1" 200 8009
+C:\Users\go\sipoting\voting\views.py changed, reloading.
+Performing system checks...
+
+System check identified no issues (0 silenced).
+July 21, 2026 - 23:08:06
+Django version 6.0.6, using settings 'sipoting.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CTRL-BREAK.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/6.0/howto/deployment/
+Watching for file changes with StatReloader
+C:\Users\go\sipoting\voting\views.py changed, reloading.
+Performing system checks...
+
+System check identified no issues (0 silenced).
+July 22, 2026 - 07:32:23
+Django version 6.0.6, using settings 'sipoting.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CTRL-BREAK.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/6.0/howto/deployment/
+Watching for file changes with StatReloader
+C:\Users\go\sipoting\voting\views.py changed, reloading.
+Performing system checks...
+
+System check identified no issues (0 silenced).
+July 22, 2026 - 07:40:45
+Django version 6.0.6, using settings 'sipoting.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CTRL-BREAK.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/6.0/howto/deployment/
+Watching for file changes with StatReloader
+Performing system checks...
+
+System check identified no issues (0 silenced).
+July 22, 2026 - 07:46:57
+Django version 6.0.6, using settings 'sipoting.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CTRL-BREAK.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/6.0/howto/deployment/
+Terminate batch job (Y/N)? 

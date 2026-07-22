@@ -3,6 +3,20 @@
 {% block title %}Hasil Pemilu LUBERJURDIL - SIPOTING{% endblock %}
 
 {% block content %}
+<!-- Reveal Prompt Overlay (Hidden by Default) -->
+<div id="reveal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); z-index: 9998; flex-direction: column; justify-content: center; align-items: center; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+    <div class="card" style="text-align: center; max-width: 550px; padding: 3rem 2rem; border-color: rgba(99, 102, 241, 0.4); box-shadow: 0 0 40px rgba(99, 102, 241, 0.15); margin: 1rem; background: #1e293b;">
+        <div style="font-size: 4rem; margin-bottom: 1.5rem; animation: pulseGlow 2s infinite; display: inline-block;">🔓</div>
+        <h2 style="font-size: 1.85rem; font-weight: 800; color: #fff; letter-spacing: -0.02em; margin-bottom: 0.75rem;">Hasil Pemilu Siap Ditampilkan!</h2>
+        <p style="color: var(--text-secondary); font-size: 1.05rem; line-height: 1.6; margin-bottom: 2rem;">
+            Panitia telah mempublikasikan hasil pemilu resmi. Silakan klik tombol di bawah untuk memulai presentasi perolehan suara secara real-time.
+        </p>
+        <button id="btn-start-reveal" class="btn btn-primary" style="padding: 1rem 2.5rem; font-size: 1.15rem; border-radius: 0.75rem; font-weight: 700; width: 100%; box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: all 0.3s ease; cursor: pointer;">
+            🚀 Tampilkan Hasil Perolehan Suara
+        </button>
+    </div>
+</div>
+
 <!-- Countdown Overlay (Hidden by Default) -->
 <div id="countdown-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); z-index: 9999; flex-direction: column; justify-content: center; align-items: center; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
     <div style="text-align: center; max-width: 500px; padding: 2rem;">
@@ -30,13 +44,6 @@
             </span>
         {% endif %}
         
-        {% if config.status == 'published' and is_committee_viewer %}
-            <div style="margin-top: 1rem;">
-                <button onclick="sessionStorage.removeItem(sessionKey); location.reload();" class="btn btn-warning btn-sm" style="display: inline-flex; align-items: center; gap: 0.5rem;">
-                    🎆 Putar Ulang Animasi Hasil
-                </button>
-            </div>
-        {% endif %}
     </div>
 
     <!-- Integrity Validation Cards & Progress (Always Visible, order changes when published) -->
@@ -60,7 +67,7 @@
             </div>
             <!-- Card 3 -->
             <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
-                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Total Suara Anonim Masuk</div>
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Total Suara Masuk</div>
                 <div id="stat-total-votes" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ total_votes_count }}</div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Total suara terenkripsi di dalam kotak suara</div>
             </div>
@@ -112,7 +119,7 @@
     <div id="results-published-content" style="order: {% if config.status == 'published' %}2{% else %}3{% endif %}; display: none;">
 
     <!-- Quick Stats -->
-    <div class="card" style="margin-bottom: 2.5rem; background: rgba(99, 102, 241, 0.02);">
+    <div id="summary-card" class="card" style="margin-bottom: 2.5rem; background: rgba(99, 102, 241, 0.02); display: none;">
         <div class="grid-cols-2" style="align-items: center; gap: 2rem;">
             
             <!-- Summary Stats -->
@@ -198,50 +205,35 @@
     {% else %}
         <div style="margin-bottom: 1.5rem;"></div>
     {% endif %}
-    <div class="grid-cols-2">
+    <div id="bar-chart-race-container" style="position: relative; width: 100%; height: {% widthratio candidates.count 1 85 %}px; margin-top: 1.5rem; margin-bottom: 2.5rem;">
         {% for candidate in candidates %}
-            <div class="card candidate-card animated" data-candidate-id="{{ candidate.id }}" style="animation-delay: {{ forloop.counter0 }}00ms; display: flex; flex-direction: row; text-align: left; align-items: center; gap: 1.5rem; padding: 1.5rem;">
+            <div class="race-bar card" data-candidate-id="{{ candidate.id }}" style="position: absolute; left: 0; right: 0; height: 75px; top: {% widthratio forloop.counter0 1 85 %}px; transition: top 0.5s cubic-bezier(0.4, 0, 0.2, 1); display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1.25rem; --cand-color: {% cycle '#6366f1' '#10b981' '#f59e0b' '#f43f5e' '#3b82f6' %}; --cand-gradient: {% cycle 'linear-gradient(90deg, #6366f1, #a5b4fc)' 'linear-gradient(90deg, #10b981, #6ee7b7)' 'linear-gradient(90deg, #f59e0b, #fde047)' 'linear-gradient(90deg, #f43f5e, #fda4af)' 'linear-gradient(90deg, #3b82f6, #93c5fd)' %}; border-color: rgba(99, 102, 241, 0.15);">
+                <!-- Candidate Number Badge -->
+                <div class="candidate-number" style="width: 2.25rem; height: 2.25rem; font-size: 1.05rem; font-weight: 800; border-radius: 50%; display: flex; align-items: center; justify-content: center; min-width: 2.25rem; margin: 0; background-color: var(--cand-color); color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+                    {{ candidate.nomor_urut }}
+                </div>
                 
-                <!-- Candidate ballot photo & order -->
-                <div style="display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 120px;">
-                    <div class="candidate-number" style="width: 2.5rem; height: 2.5rem; font-size: 1.15rem; margin-bottom: 0.5rem;">
-                        {{ candidate.nomor_urut }}
-                    </div>
-                    <div class="candidate-img-container" style="width: 90px; height: 90px; margin-bottom: 0;">
-                        {% if candidate.photo %}
-                            <img src="{{ candidate.photo.url }}" class="candidate-img" alt="Foto Kandidat">
-                        {% else %}
-                            <div class="candidate-img-placeholder" style="font-size: 1.5rem;">👤</div>
-                        {% endif %}
-                    </div>
+                <!-- Candidate Photo -->
+                <div class="candidate-img-container" style="width: 50px; height: 50px; min-width: 50px; border-radius: 50%; overflow: hidden; border: 2px solid var(--cand-color); background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; margin: 0;">
+                    {% if candidate.photo %}
+                        <img src="{{ candidate.photo.url }}" class="candidate-img" alt="Foto Kandidat" style="width: 100%; height: 100%; object-fit: cover;">
+                    {% else %}
+                        <div class="candidate-img-placeholder" style="font-size: 1rem; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; margin: 0; color: var(--cand-color);">👤</div>
+                    {% endif %}
                 </div>
-
-                <!-- Votes stats -->
-                <div style="flex-grow: 1;">
-                    <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;">{{ candidate.nama_lengkap }}</h3>
-                    <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
-                    
-                    <div class="candidate-vote-text" style="font-size: 1.75rem; font-weight: 800; color: var(--color-primary); margin-bottom: 0.25rem;">
-                        {{ candidate.vote_count }} Suara
-                    </div>
-
-                    <!-- Progress bar for percentage -->
-                    <div style="background: rgba(255, 255, 255, 0.05); height: 8px; border-radius: 9999px; overflow: hidden; margin-bottom: 0.25rem;">
-                        <div class="candidate-progress-bar" style="background: var(--color-primary); height: 100%; width: {% if total_valid_votes > 0 %}{% widthratio candidate.vote_count total_valid_votes 100 %}{% else %}0{% endif %}%;"></div>
+                
+                <!-- Name & Bar Area -->
+                <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+                        <h3 style="font-size: 1rem; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-primary);">{{ candidate.nama_lengkap }}</h3>
+                        <span class="race-vote-count" style="font-size: 1.1rem; font-weight: 800; color: var(--cand-color); white-space: nowrap;">0 Suara (0%)</span>
                     </div>
                     
-                    <div style="font-size: 0.85rem; color: var(--text-secondary); display: flex; justify-content: space-between;">
-                        <span>Persentase Suara:</span>
-                        <strong class="candidate-pct-text">
-                            {% if total_valid_votes > 0 %}
-                                {% widthratio candidate.vote_count total_valid_votes 100 %}%
-                            {% else %}
-                                0%
-                            {% endif %}
-                        </strong>
+                    <!-- Progress Bar Container -->
+                    <div style="background: rgba(255, 255, 255, 0.05); height: 10px; border-radius: 9999px; overflow: hidden; position: relative;">
+                        <div class="race-progress-fill" style="background: var(--cand-gradient); height: 100%; width: 0%; transition: width 0.4s ease-out; border-radius: 9999px; box-shadow: 0 0 8px var(--cand-color);"></div>
                     </div>
                 </div>
-
             </div>
         {% endfor %}
     </div>
@@ -260,6 +252,30 @@
     }
     .pulse-dot {
         animation: pulse 1.8s infinite ease-in-out;
+    }
+
+    @keyframes slideUpFade {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    .slide-up-fade {
+        animation: slideUpFade 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pulseGlow {
+        0%, 100% {
+            transform: scale(1);
+            filter: drop-shadow(0 0 10px rgba(99, 102, 241, 0.4));
+        }
+        50% {
+            transform: scale(1.08);
+            filter: drop-shadow(0 0 25px rgba(255, 74, 90, 0.6));
+        }
     }
 </style>
 
@@ -322,8 +338,15 @@
     const sessionKey = "anim_played_{{ config.id }}";
     const initialAnimationToken = "{{ animation_token }}";
     
-    if (!sessionStorage.getItem('processed_animation_token')) {
-        sessionStorage.setItem('processed_animation_token', initialAnimationToken || "0");
+    if (initialAnimationToken && initialAnimationToken !== "0") {
+        if (sessionStorage.getItem('processed_animation_token') !== initialAnimationToken) {
+            sessionStorage.setItem('processed_animation_token', initialAnimationToken);
+            sessionStorage.removeItem(sessionKey);
+        }
+    } else {
+        if (!sessionStorage.getItem('processed_animation_token')) {
+            sessionStorage.setItem('processed_animation_token', "0");
+        }
     }
     const votesSequence = {{ votes_sequence|safe }};
     const candidatesData = [
@@ -343,12 +366,16 @@
     const chartColors = ['#6366f1', '#10b981', '#f59e0b', '#f43f5e', '#3b82f6'];
 
     // 3. Initialize doughnut chart
-    function initChart(initialData) {
+    function initChart(initialData, duration = 1200) {
         const canvas = document.getElementById('resultsChart');
         if (!canvas) return;
         
         const ctx = canvas.getContext('2d');
         const labels = candidatesData.map(c => `No. ${c.nomorUrut} - ${c.nama}`);
+        
+        if (chartInstance) {
+            chartInstance.destroy();
+        }
         
         chartInstance = new Chart(ctx, {
             type: 'doughnut',
@@ -364,7 +391,7 @@
             options: {
                 responsive: true,
                 animation: {
-                    duration: 200 // Faster chart updates during reconstruction
+                    duration: duration // Customizable loading animation duration
                 },
                 plugins: {
                     legend: { display: false },
@@ -417,6 +444,7 @@
                     if (data.animation_token && data.animation_token !== "0" && data.animation_token !== sessionStorage.getItem('processed_animation_token')) {
                         sessionStorage.setItem('processed_animation_token', data.animation_token);
                         sessionStorage.removeItem(sessionKey);
+                        sessionStorage.setItem('direct_replay_auto_start', 'true');
                         location.reload();
                         return;
                     }
@@ -465,10 +493,10 @@
     setInterval(updateDashboard, 3000);
 
     // 6. Layout & Animation Execution Flow
-    // 6. Layout & Animation Execution Flow
     function initResultsDashboard() {
         const publishedContent = document.getElementById('results-published-content');
         const integrityStatsContent = document.getElementById('integrity-stats-content');
+        const summaryCard = document.getElementById('summary-card');
 
         // Layout ordering (Perolehan Suara on top when published, Integrity/Progress on top when not published)
         if (sessionStatus !== 'published') {
@@ -484,12 +512,28 @@
         // If published and already witnessed the animation, show results immediately
         if (sessionStorage.getItem(sessionKey) === 'true') {
             if (publishedContent) publishedContent.style.display = 'block';
-            initChart(candidatesData.map(c => c.finalVotes));
+            if (summaryCard) summaryCard.style.display = 'block';
+            renderFinalBars();
+            initChart(candidatesData.map(c => c.finalVotes), 1200); // beautiful slow loading animation
             return;
         }
 
-        // Otherwise: Run the Countdown & Reconstruction Animation experience!
-        runCountdownExperience();
+        // Otherwise: Show the Reveal Prompt Modal first (except on remote replay)!
+        const revealOverlay = document.getElementById('reveal-overlay');
+        if (revealOverlay) {
+            if (sessionStorage.getItem('direct_replay_auto_start') === 'true') {
+                sessionStorage.removeItem('direct_replay_auto_start');
+                runCountdownExperience();
+            } else {
+                revealOverlay.style.display = 'flex';
+                document.getElementById('btn-start-reveal').addEventListener('click', () => {
+                    revealOverlay.style.display = 'none';
+                    runCountdownExperience();
+                });
+            }
+        } else {
+            runCountdownExperience();
+        }
     }
 
     if (document.readyState === 'loading') {
@@ -498,12 +542,45 @@
         initResultsDashboard();
     }
 
-    // 7. Countdown Overlay Logic
+    // 7. Render Final Bars on Load (No simulation)
+    function renderFinalBars() {
+        const totalVotes = votesSequence.length;
+        
+        candidatesData.forEach(c => {
+            c.currentVotes = c.finalVotes;
+            const element = document.querySelector(`.race-bar[data-candidate-id="${c.id}"]`);
+            if (element) {
+                const pctTotal = totalVotes > 0 ? Math.round((c.finalVotes / totalVotes) * 100) : 0;
+                const pctWidth = pctTotal;
+                element.querySelector('.race-vote-count').innerText = `${c.finalVotes} Suara (${pctTotal}%)`;
+                element.querySelector('.race-progress-fill').style.width = `${pctWidth}%`;
+            }
+        });
+
+        // Sort descending
+        const sorted = [...candidatesData].sort((a, b) => {
+            if (b.finalVotes !== a.finalVotes) {
+                return b.finalVotes - a.finalVotes;
+            }
+            return a.nomorUrut - b.nomorUrut;
+        });
+
+        // Update positions
+        sorted.forEach((bar, index) => {
+            const element = document.querySelector(`.race-bar[data-candidate-id="${bar.id}"]`);
+            if (element) {
+                element.style.top = `${index * 85}px`;
+            }
+        });
+    }
+
+    // 8. Countdown Overlay Logic
     function runCountdownExperience() {
         const countdownOverlay = document.getElementById('countdown-overlay');
         const countdownTimer = document.getElementById('countdown-timer');
         const countdownBar = document.getElementById('countdown-bar');
         const publishedContent = document.getElementById('results-published-content');
+        const summaryCard = document.getElementById('summary-card');
 
         if (!countdownOverlay) return;
         countdownOverlay.style.display = 'flex';
@@ -538,27 +615,28 @@
                 // Hide overlay and reveal page
                 countdownOverlay.style.display = 'none';
                 if (publishedContent) publishedContent.style.display = 'block';
+                if (summaryCard) summaryCard.style.display = 'none'; // Keep summary card hidden
                 
-                // Start sequential vote reconstruction
+                // Start sequential vote reconstruction on candidate cards
                 runVoteReconstruction();
             }
         }, 1000);
     }
 
-    // 7. Vote Reconstruction Animation
+    // 9. Vote Reconstruction Animation (Bar Chart Race style)
     function runVoteReconstruction() {
+        const summaryCard = document.getElementById('summary-card');
+        
         // Initialize DOM candidate counts and bars at 0
         candidatesData.forEach(c => {
-            const card = document.querySelector(`[data-candidate-id="${c.id}"]`);
-            if (card) {
-                card.querySelector('.candidate-vote-text').innerText = '0 Suara';
-                card.querySelector('.candidate-progress-bar').style.width = '0%';
-                card.querySelector('.candidate-pct-text').innerText = '0%';
+            c.currentVotes = 0;
+            const element = document.querySelector(`.race-bar[data-candidate-id="${c.id}"]`);
+            if (element) {
+                element.querySelector('.race-vote-count').innerText = '0 Suara (0%)';
+                element.querySelector('.race-progress-fill').style.width = '0%';
+                element.style.top = `${(c.nomorUrut - 1) * 85}px`; // reset position to nomor urut order
             }
         });
-
-        // Initialize Chart.js with all 0s
-        initChart(candidatesData.map(() => 0));
 
         let currentVoteIndex = 0;
         const totalVotes = votesSequence.length;
@@ -566,16 +644,25 @@
         // Dynamically scale speed so the animation takes between 3 to 6 seconds
         const stepInterval = Math.max(80, Math.min(400, 4500 / (totalVotes || 1)));
 
-        // Temporary tracking of counts during reconstruction
-        const reconstructionCounts = {};
-        candidatesData.forEach(c => { reconstructionCounts[c.id] = 0; });
-
         const reconstructionTimer = setInterval(() => {
             if (currentVoteIndex >= totalVotes) {
                 clearInterval(reconstructionTimer);
                 
-                // Complete: save to sessionStorage and start regular integrity checks
+                // Complete: save to sessionStorage
                 sessionStorage.setItem(sessionKey, 'true');
+                
+                // Show the summary card with slide-up-fade entry animation!
+                if (summaryCard) {
+                    summaryCard.style.display = 'block';
+                    summaryCard.classList.add('slide-up-fade');
+                }
+                
+                // Initialize the pie chart ONLY after reconstruction is complete, triggering its loading animation
+                setTimeout(() => {
+                    initChart(candidatesData.map(c => c.finalVotes), 1200);
+                }, 100);
+                
+                // Start dashboard updates
                 updateDashboard();
                 setInterval(updateDashboard, 3000);
                 return;
@@ -583,39 +670,42 @@
 
             // Process next vote
             const candidateId = votesSequence[currentVoteIndex];
-            if (candidateId in reconstructionCounts) {
-                reconstructionCounts[candidateId] += 1;
+            const matchedCandidate = candidatesData.find(c => c.id === candidateId);
+            if (matchedCandidate) {
+                matchedCandidate.currentVotes += 1;
                 audio.playTick();
             }
 
-            // Recalculate intermediate total valid votes
-            const currentTotalValid = Object.values(reconstructionCounts).reduce((a, b) => a + b, 0);
+            // Recalculate intermediate totals
+            const currentTotalValid = candidatesData.reduce((a, b) => a + b.currentVotes, 0);
+            const maxCurrentVotes = Math.max(...candidatesData.map(c => c.currentVotes), 1);
 
-            // Update DOM candidate cards
+            // Update DOM candidate cards (fill widths and labels)
             candidatesData.forEach(c => {
-                const card = document.querySelector(`[data-candidate-id="${c.id}"]`);
-                if (card) {
-                    const votes = reconstructionCounts[c.id];
-                    const pct = currentTotalValid > 0 ? Math.round((votes / currentTotalValid) * 100) : 0;
+                const element = document.querySelector(`.race-bar[data-candidate-id="${c.id}"]`);
+                if (element) {
+                    const pctTotal = currentTotalValid > 0 ? Math.round((c.currentVotes / currentTotalValid) * 100) : 0;
+                    const pctWidth = pctTotal;
                     
-                    card.querySelector('.candidate-vote-text').innerText = `${votes} Suara`;
-                    card.querySelector('.candidate-progress-bar').style.width = `${pct}%`;
-                    card.querySelector('.candidate-pct-text').innerText = `${pct}%`;
+                    element.querySelector('.race-vote-count').innerText = `${c.currentVotes} Suara (${pctTotal}%)`;
+                    element.querySelector('.race-progress-fill').style.width = `${pctWidth}%`;
                 }
             });
 
-            // Update doughnut chart
-            if (chartInstance) {
-                const newData = candidatesData.map(c => reconstructionCounts[c.id]);
-                chartInstance.data.datasets[0].data = newData;
-                chartInstance.update();
-            }
+            // Sort and animate positions
+            const sorted = [...candidatesData].sort((a, b) => {
+                if (b.currentVotes !== a.currentVotes) {
+                    return b.currentVotes - a.currentVotes;
+                }
+                return a.nomorUrut - b.nomorUrut;
+            });
 
-            // Update intermediate total valid votes label on Summary Card
-            const summaryTotalLabel = document.querySelector('#results-published-content strong[style*="font-size: 1.75rem"]');
-            if (summaryTotalLabel) {
-                summaryTotalLabel.innerText = `${currentTotalValid} Suara`;
-            }
+            sorted.forEach((bar, index) => {
+                const element = document.querySelector(`.race-bar[data-candidate-id="${bar.id}"]`);
+                if (element) {
+                    element.style.top = `${index * 85}px`;
+                }
+            });
 
             currentVoteIndex += 1;
         }, stepInterval);

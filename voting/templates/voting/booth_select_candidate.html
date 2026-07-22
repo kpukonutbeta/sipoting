@@ -11,6 +11,24 @@
     body {
         background-image: radial-gradient(at 50% 50%, rgba(99, 102, 241, 0.1) 0px, transparent 80%);
     }
+    /* Clickable interactive elements hover effects */
+    .booth-clickable {
+        transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, color 0.2s ease;
+    }
+    .candidate-number.booth-clickable:hover {
+        transform: scale(1.1) translateY(-2px);
+        box-shadow: 0 8px 20px rgba(255, 74, 90, 0.4);
+    }
+    .candidate-img-container.booth-clickable:hover {
+        transform: scale(1.05);
+        border-color: var(--color-primary);
+        box-shadow: 0 8px 20px rgba(99, 102, 241, 0.15);
+    }
+    h3.booth-clickable:hover,
+    p.booth-clickable:hover {
+        color: var(--color-primary) !important;
+        text-shadow: 0 0 5px rgba(255, 74, 90, 0.1);
+    }
 </style>
 {% endblock %}
 
@@ -39,12 +57,12 @@
                 
                 <div>
                     <!-- Ballot Number -->
-                    <div class="candidate-number">
+                    <div class="candidate-number booth-clickable" style="cursor: pointer;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">
                         {{ candidate.nomor_urut }}
                     </div>
 
                     <!-- Photo -->
-                    <div class="candidate-img-container" style="width: 160px; height: 160px;">
+                    <div class="candidate-img-container booth-clickable" style="width: 160px; height: 160px; cursor: pointer;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">
                         {% if candidate.photo %}
                             <img src="{{ candidate.photo.url }}" class="candidate-img" alt="Foto Kandidat">
                         {% else %}
@@ -54,9 +72,9 @@
 
                     <!-- Name -->
                     <div class="candidate-info">
-                        <h3>{{ candidate.nama_lengkap }}</h3>
-                        <p style="font-size: 0.85rem; color: var(--color-primary); font-weight: 500; margin-bottom: 1rem;">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
-                        <p class="candidate-desc">{{ candidate.deskripsi }}</p>
+                        <h3 class="booth-clickable" style="cursor: pointer; display: block;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">{{ candidate.nama_lengkap }}</h3>
+                        <p class="booth-clickable" style="font-size: 0.85rem; color: var(--color-primary); font-weight: 500; margin-bottom: 1rem; cursor: pointer; display: block;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
+                        <p class="candidate-desc booth-clickable" style="cursor: pointer;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">{{ candidate.deskripsi }}</p>
                     </div>
 
                     <!-- Visi Misi Accordion / Toggle -->

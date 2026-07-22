@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 from datetime import timedelta
 from django.db import transaction
-from django.db.models import Count, Case, When, Value, BooleanField
+from django.db.models import Count, Case, When, Value, BooleanField, IntegerField
 from django.contrib import messages
 from django.http import JsonResponse
 
@@ -267,7 +267,16 @@ def committee_dashboard(request):
             )
         ).order_by('has_face', 'voter__nama_lengkap')
     else:
-        voters_list = voters_list.order_by('voter__nama_lengkap')
+        voters_list = voters_list.annotate(
+            status_weight=Case(
+                When(status_pemilih='registered', then=Value(1)),
+                When(status_pemilih='present', then=Value(2)),
+                When(status_pemilih='token_given', then=Value(3)),
+                When(status_pemilih='voted', then=Value(4)),
+                default=Value(5),
+                output_field=IntegerField(),
+            )
+        ).order_by('status_weight', 'voter__nama_lengkap')
 
     # 2. Token Generator tab: list of voters marked as 'present'
     present_voters = VoterProfile.objects.filter(election_session=session, status_pemilih='present')
@@ -381,6 +390,8 @@ def distribute_token(request, voter_id):
     session = voter.election_session
     if request.method == 'POST':
         token_id = request.POST.get('token_id')
+        is_scanned = request.POST.get('is_scanned') == 'true'
+        
         if not token_id:
             messages.error(request, "Silakan pilih token yang ingin diserahkan.")
             return redirect('distribute_token', voter_id=voter.id)
@@ -396,7 +407,10 @@ def distribute_token(request, voter_id):
             
         messages.success(request, f"Token {token.code} berhasil diserahkan kepada pemilih {voter.voter.nama_lengkap}.")
         
-        # Display the distributed token code
+        if is_scanned:
+            return redirect('/committee/?tab=token')
+            
+        # Display the distributed token code for manual select (needs printing)
         context = {
             'token': token,
             'voter': voter,
@@ -444,6 +458,8 @@ def publish_results(request):
         if session:
             session.status = 'published'
             session.save()
+            import time
+            REPLAY_TRIGGER_TOKENS[session.id] = str(int(time.time() * 1000))
             messages.success(request, "Hasil Pemilu telah berhasil dipublikasikan untuk umum.")
     return redirect('/committee/?tab=results')
 

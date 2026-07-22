@@ -197,6 +197,7 @@
         <!-- Form Selection -->
         <form method="POST">
             {% csrf_token %}
+            <input type="hidden" name="is_scanned" id="is_scanned" value="false">
 
             <!-- QR Scanner Action -->
             <div style="margin-bottom: 1.5rem; text-align: center;">
@@ -353,6 +354,7 @@
                     playBeep(true);
                     showScanAlert('success', `✓ Token "${scannedCode}" terdeteksi! Memproses...`);
                     
+                    document.getElementById('is_scanned').value = 'true';
                     selectElement.value = matchedOption.value;
                     
                     // Update Select2 display value if initialized

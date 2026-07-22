@@ -29,6 +29,200 @@
         color: var(--color-primary) !important;
         text-shadow: 0 0 5px rgba(255, 74, 90, 0.1);
     }
+
+    /* Screen-fitting layout to prevent vertical scrolling on desktop & tablet */
+    @media (min-width: 641px) {
+        html, body {
+            height: 100vh !important;
+            max-height: 100vh !important;
+            overflow-y: auto !important; /* Enable scroll fallback if height is very small */
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Container adjustments */
+        main.container {
+            height: 100vh !important;
+            max-height: 100vh !important;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            padding: 1.5vh 2vw !important;
+            box-sizing: border-box;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Content container */
+        main.container > .animated {
+            display: flex;
+            flex-direction: column;
+            height: 100% !important;
+            margin-bottom: 0 !important;
+            min-height: 0;
+        }
+
+        /* Ballot Header adjustments */
+        .ballot-header {
+            flex-shrink: 0;
+            margin-bottom: 1.5vh !important;
+            text-align: center;
+        }
+        .ballot-header .ballot-subtitle {
+            font-size: 1.6vh !important;
+            margin-bottom: 0.2vh !important;
+        }
+        .ballot-header .ballot-title {
+            font-size: 3.5vh !important;
+            margin-bottom: 0.5vh !important;
+        }
+        .ballot-header .ballot-desc {
+            font-size: 1.8vh !important;
+            margin-bottom: 0.5vh !important;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .ballot-header .ballot-meta {
+            margin-top: 0.8vh !important;
+            font-size: 1.6vh !important;
+        }
+
+        /* Candidate grid flex container */
+        .candidate-grid {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-height: 0;
+            display: flex !important;
+            flex-wrap: wrap !important;
+            justify-content: center !important;
+            align-content: center !important;
+            gap: 2vh 1.5vw !important;
+        }
+
+        /* Candidate cards base size */
+        .candidate-grid > .candidate-card {
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            box-sizing: border-box !important;
+            min-height: 0 !important;
+            overflow: hidden !important;
+        }
+
+        /* Grid dynamic columns based on classes */
+        .candidate-grid.cols-3 > .candidate-card {
+            flex: 0 0 calc(33.333% - 1vw) !important;
+        }
+        .candidate-grid.cols-2 > .candidate-card {
+            flex: 0 0 calc(50% - 1vw) !important;
+            max-width: 480px; /* Don't let it stretch too much on wide screen */
+        }
+
+        /* Height based on row count class */
+        .candidate-grid.rows-1 > .candidate-card {
+            height: 68vh !important;
+            max-height: 68vh !important;
+            padding: 2.5vh 2vw !important;
+        }
+        .candidate-grid.rows-2 > .candidate-card {
+            height: 33vh !important;
+            max-height: 33vh !important;
+            padding: 1.2vh 1.2vw !important;
+        }
+
+        /* Medium screen layout (tablets) */
+        @media (max-width: 1024px) {
+            .candidate-grid.cols-3 > .candidate-card {
+                flex: 0 0 calc(50% - 1vw) !important;
+            }
+            /* Adjust height if layout wraps more on tablets */
+            .candidate-grid.rows-1 > .candidate-card {
+                height: 33vh !important;
+                max-height: 33vh !important;
+            }
+        }
+
+        /* Image sizing */
+        .candidate-grid.rows-2 .candidate-img-container {
+            width: 10vh !important;
+            height: 10vh !important;
+            margin: 0 auto 0.5vh !important;
+            border-width: 2px !important;
+        }
+        .candidate-grid.rows-1 .candidate-img-container {
+            width: 18vh !important;
+            height: 18vh !important;
+            margin: 0 auto 1.5vh !important;
+        }
+
+        /* Number sizing */
+        .candidate-grid.rows-2 .candidate-number {
+            width: 3.5vh !important;
+            height: 3.5vh !important;
+            font-size: 1.8vh !important;
+            margin: 0 auto 0.5vh !important;
+        }
+        .candidate-grid.rows-1 .candidate-number {
+            width: 6vh !important;
+            height: 6vh !important;
+            font-size: 3vh !important;
+            margin: 0 auto 1.5vh !important;
+        }
+
+        /* Info & text sizes */
+        .candidate-desc {
+            display: -webkit-box !important;
+            -webkit-box-orient: vertical !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            line-height: 1.3 !important;
+            color: var(--text-secondary) !important;
+            margin: 0.5vh auto 0 !important;
+            max-width: 90%;
+        }
+
+        .candidate-grid.rows-2 .candidate-info h3 {
+            font-size: 1.8vh !important;
+            margin-bottom: 0.2vh !important;
+        }
+        .candidate-grid.rows-2 .candidate-desc {
+            -webkit-line-clamp: 1 !important; /* Limit to 1 line on multi-row screen */
+            font-size: 1.4vh !important;
+        }
+
+        .candidate-grid.rows-1 .candidate-info h3 {
+            font-size: 2.4vh !important;
+            margin-bottom: 0.5vh !important;
+        }
+        .candidate-grid.rows-1 .candidate-desc {
+            -webkit-line-clamp: 2 !important; /* Limit to 2 lines on single-row screen */
+            font-size: 1.6vh !important;
+        }
+
+        /* Buttons scaling */
+        .candidate-grid.rows-2 button {
+            padding: 0.6vh 1vw !important;
+            font-size: 1.5vh !important;
+            border-radius: 0.5rem !important;
+        }
+        .candidate-grid.rows-1 button {
+            padding: 1.2vh 1.5vw !important;
+            font-size: 2vh !important;
+            border-radius: 0.75rem !important;
+        }
+    }
+
+    .view-details-link {
+        transition: opacity 0.2s ease;
+    }
+    .view-details-link:hover {
+        opacity: 0.8 !important;
+        text-decoration: underline !important;
+    }
 </style>
 {% endblock %}
 
@@ -36,14 +230,14 @@
 <div class="animated" style="margin-bottom: 2rem;">
     
     <!-- Ballot Header -->
-    <div style="text-align: center; margin-bottom: 3rem;">
-        <div style="font-size: 0.8rem; color: var(--color-primary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.25rem;">KOMISI PEMILIHAN UMUM (KPU)</div>
-        <h1 style="font-size: 2.25rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.5rem;">SURAT SUARA ELEKTRONIK</h1>
-        <p style="color: var(--text-secondary); font-size: 0.95rem; max-width: 600px; margin: 0 auto;">
+    <div class="ballot-header" style="text-align: center; margin-bottom: 3rem;">
+        <div class="ballot-subtitle" style="font-size: 0.8rem; color: var(--color-primary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.25rem;">KOMISI PEMILIHAN UMUM (KPU)</div>
+        <h1 class="ballot-title" style="font-size: 2.25rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.5rem;">SURAT SUARA ELEKTRONIK</h1>
+        <p class="ballot-desc" style="color: var(--text-secondary); font-size: 0.95rem; max-width: 600px; margin: 0 auto;">
             Pilihlah salah satu kandidat dengan menekan tombol **Pilih** di bawah foto kandidat.
         </p>
         
-        <div style="display: flex; justify-content: center; gap: 1rem; margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);">
+        <div class="ballot-meta" style="display: flex; justify-content: center; gap: 1rem; margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);">
             <span>🎟️ Token Aktif: <strong style="color: var(--text-secondary); font-family: monospace;">{{ token.code }}</strong></span>
             <span>•</span>
             <span>⏳ Sisa waktu sesi: <strong style="color: var(--color-warning);" id="booth-timer">00:00</strong></span>
@@ -51,7 +245,7 @@
     </div>
 
     <!-- Candidate ballot list grid -->
-    <div class="grid-cols-2">
+    <div class="candidate-grid cols-{% if candidates|length == 2 or candidates|length == 4 %}2{% else %}3{% endif %} {% if candidates|length <= 3 %}rows-1{% else %}rows-2{% endif %}">
         {% for candidate in candidates %}
             <div class="card candidate-card animated" style="animation-delay: {{ forloop.counter0|add:1 }}00ms;">
                 
@@ -71,25 +265,18 @@
                     </div>
 
                     <!-- Name -->
-                    <div class="candidate-info">
+                    <div class="candidate-info" style="margin-bottom: 0.75rem;">
                         <h3 class="booth-clickable" style="cursor: pointer; display: block;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">{{ candidate.nama_lengkap }}</h3>
-                        <p class="booth-clickable" style="font-size: 0.85rem; color: var(--color-primary); font-weight: 500; margin-bottom: 1rem; cursor: pointer; display: block;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">Kandidat Nomor Urut {{ candidate.nomor_urut }}</p>
-                        <p class="candidate-desc booth-clickable" style="cursor: pointer;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">{{ candidate.deskripsi }}</p>
+                        <p class="candidate-desc booth-clickable" style="cursor: pointer; margin-top: 0.25rem;" onclick="confirmVote('{{ candidate.id }}', '{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}')">{{ candidate.deskripsi }}</p>
                     </div>
 
-                    <!-- Visi Misi Accordion / Toggle -->
-                    <details style="text-align: left; margin-bottom: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
-                        <summary style="font-size: 0.85rem; font-weight: 600; color: var(--color-primary); cursor: pointer; user-select: none;">
-                            📖 Lihat Visi & Misi Kandidat
-                        </summary>
-                        <div class="visi-misi-section">
-                            <h4 class="visi-misi-title">Visi</h4>
-                            <p class="visi-misi-content">{{ candidate.visi }}</p>
-                            
-                            <h4 class="visi-misi-title">Misi</h4>
-                            <p class="visi-misi-content">{{ candidate.misi }}</p>
-                        </div>
-                    </details>
+                    <!-- Visi Misi Link to Modal -->
+                    <div style="text-align: center; margin-bottom: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+                        <a href="javascript:void(0)" class="view-details-link" style="font-size: 0.85rem; font-weight: 600; color: var(--color-primary); display: inline-flex; align-items: center; gap: 0.25rem;" 
+                           onclick="showDetail('{{ candidate.nama_lengkap }}', '{{ candidate.nomor_urut }}', '{% if candidate.photo %}{{ candidate.photo.url }}{% endif %}', '{{ candidate.deskripsi|escapejs }}', '{{ candidate.visi|escapejs }}', '{{ candidate.misi|escapejs }}')">
+                            📖 Lihat Profil & Visi Misi
+                        </a>
+                    </div>
                 </div>
 
                 <!-- Select Action Button -->
@@ -139,11 +326,78 @@
         </div>
     </div>
 </div>
+
+<!-- Candidate Detail Modal Overlay -->
+<div class="modal-overlay" id="detail-modal">
+    <div class="modal-content" style="border-color: var(--color-primary); max-width: 600px; text-align: left; padding: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1.5rem;">
+            <h3 class="modal-title" style="margin-bottom: 0; font-size: 1.25rem;">Detail Profil Kandidat</h3>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeDetailModal()" style="padding: 0.25rem 0.5rem; font-size: 1rem; border-radius: 0.25rem; line-height: 1;">✕</button>
+        </div>
+        
+        <div style="display: flex; gap: 1.5rem; align-items: flex-start; margin-bottom: 1.5rem;">
+            <div style="flex-shrink: 0; text-align: center;">
+                <div class="candidate-number" id="detail-modal-number" style="margin: 0 auto 0.75rem; width: 3.5rem; height: 3.5rem; font-size: 1.5rem; font-weight: 800; border-radius: 50%; display: flex; align-items: center; justify-content: center; background-color: var(--color-primary); color: white;">1</div>
+                <img id="detail-modal-photo" src="" alt="Foto" style="width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 3px solid var(--border-color);">
+            </div>
+            <div style="flex-grow: 1;">
+                <h4 id="detail-modal-name" style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.25rem;">Nama Kandidat</h4>
+                <p id="detail-modal-role" style="font-size: 0.85rem; color: var(--color-primary); font-weight: 600; margin-bottom: 0.75rem;">Kandidat Nomor Urut 1</p>
+                <div style="background: rgba(100, 116, 139, 0.05); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.25rem;">Deskripsi</div>
+                    <p id="detail-modal-desc" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4; margin: 0; white-space: pre-line;">Deskripsi profil kandidat...</p>
+                </div>
+            </div>
+        </div>
+
+        <div style="max-height: 25vh; overflow-y: auto; padding-right: 0.5rem; margin-bottom: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+            <div style="margin-bottom: 1rem;">
+                <h5 style="font-size: 0.95rem; font-weight: 700; color: var(--color-primary); margin-bottom: 0.25rem;">📖 Visi</h5>
+                <p id="detail-modal-visi" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4; white-space: pre-line; margin: 0;">Visi kandidat...</p>
+            </div>
+            <div>
+                <h5 style="font-size: 0.95rem; font-weight: 700; color: var(--color-primary); margin-bottom: 0.25rem;">🛠️ Misi</h5>
+                <p id="detail-modal-misi" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4; white-space: pre-line; margin: 0;">Misi kandidat...</p>
+            </div>
+        </div>
+
+        <div style="text-align: right; border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+            <button type="button" class="btn btn-secondary" onclick="closeDetailModal()">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
     var selectedId = null;
+
+    function showDetail(name, number, photoUrl, description, visi, misi) {
+        document.getElementById('detail-modal-name').textContent = name;
+        document.getElementById('detail-modal-role').textContent = "Kandidat Nomor Urut " + number;
+        document.getElementById('detail-modal-number').textContent = number;
+        
+        var photoElem = document.getElementById('detail-modal-photo');
+        if (photoUrl) {
+            photoElem.src = photoUrl;
+            photoElem.style.display = 'inline-block';
+        } else {
+            photoElem.style.display = 'none';
+        }
+        
+        document.getElementById('detail-modal-desc').textContent = description || 'Tidak ada deskripsi.';
+        document.getElementById('detail-modal-visi').textContent = visi || 'Tidak ada visi.';
+        document.getElementById('detail-modal-misi').textContent = misi || 'Tidak ada misi.';
+        
+        // Show Modal
+        document.getElementById('detail-modal').classList.add('active');
+    }
+
+    function closeDetailModal() {
+        document.getElementById('detail-modal').classList.remove('active');
+    }
 
     function confirmVote(id, name, number) {
         selectedId = id;

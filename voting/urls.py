@@ -44,4 +44,5 @@ urlpatterns = [
     # Election Results
     path('results/', views.results_view, name='results_view'),
     path('api/integrity-stats/', views.api_integrity_stats, name='api_integrity_stats'),
+    path('api/present-voters/', views.api_present_voters, name='api_present_voters'),
 ]

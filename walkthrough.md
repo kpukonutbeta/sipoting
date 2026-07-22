@@ -17,9 +17,10 @@ Aplikasi ini telah selesai dikembangkan dan diverifikasi menggunakan **Django 6.
   2. Card Ringkasan Suara meluncur naik secara dramatis dengan kelas CSS `.slide-up-fade`.
   3. Diagram lingkaran (Pie Chart) memuat data final dengan animasi putar melingkar yang lambat (1.2 detik).
 - **Sinkronisasi Trigger Publikasi & Re-play**:
-  - Pada saat tombol **Publikasikan Hasil** diklik oleh panitia (dan dikonfirmasi), sistem kini otomatis men-generate token unik baru di database (`REPLAY_TRIGGER_TOKENS`).
-  - Halaman hasil real-time (`results.html`) yang sedang dipantau oleh audiens akan mendeteksi token baru ini secara instan lewat polling otomatis, menghapus status putar di sessionStorage, dan memicu reload halaman secara serentak untuk memulai pengalaman countdown dan rekonstruksi secara otomatis bagi semua pemirsa.
-  - Skrip pemuatan halaman (`DOM Content Loaded`) akan memeriksa kecocokan token ini untuk memastikan bahwa baik dari **Aksi Publikasi Pertama** maupun **Aksi Putar Ulang**, animasi akan terpicu secara konsisten dan andal.
+  - Pada saat tombol **Selesai & Publikasikan Hasil Pemilu** diklik oleh panitia (dan dikonfirmasi), server kini otomatis me-generate token unik baru di database (`REPLAY_TRIGGER_TOKENS`) dan mengubah status menjadi `'published'`.
+  - Halaman hasil real-time (`results.html`) yang sedang dipantau oleh audiens akan mendeteksi transisi status ini secara instan lewat polling otomatis, menghapus status putar di sessionStorage, dan memicu reload halaman secara serentak untuk menampilkan overlay presentasi hasil secara otomatis bagi semua pemirsa tanpa mengharuskan refresh manual.
+  - Skrip pemuatan halaman (`DOM Content Loaded`) akan memeriksa kecocokan token ini untuk memastikan bahwa baik dari **Aksi Publikasi Pertama** (menampilkan modal tombol presentasi) maupun **Aksi Putar Ulang** (langsung auto-start tanpa modal), animasi terpicu secara konsisten dan andal.
+  - Ketika pemungutan suara di-reset (`reset_voting_session`), token `REPLAY_TRIGGER_TOKENS` dibersihkan (kembali ke `"0"`) untuk memulai simulasi pemilu baru dengan bersih.
 - **Pembersihan Tombol Debug Replay**: Tombol "Putar Ulang Animasi Hasil" telah **dihapus sepenuhnya dari halaman publik results.html** untuk menjaga privasi kontrol. Fitur putar ulang kini hanya dapat dijalankan secara eksklusif oleh panitia melalui tombol "Replay" di dashboard panitia.
 - **Penanganan Sesi Re-play**: Jika animasi hasil pemilu telah selesai disaksikan dan tidak ada trigger publikasi/replay baru (token cocok dengan sessionStorage), bar kandidat langsung disusun dalam posisi urutan pemenang akhir dan diagram pie langsung ditampilkan.
 
@@ -34,14 +35,20 @@ Aplikasi ini telah selesai dikembangkan dan diverifikasi menggunakan **Django 6.
 - **Pembatasan Area Statis (Tidak Klik)**: Klik pada area kosong kartu (background putih) dan teks/toggle akordion *"📖 Lihat Visi & Misi Kandidat"* sengaja **tidak dipicu** agar pemilih tidak sengaja memilih saat hanya berniat membuka detail visi/misi lengkap.
 - **Efek Hover Visual**: Menambahkan transisi CSS premium (`.booth-clickable`) di mana nomor urut, foto, dan teks yang bisa diklik akan memberikan feedback hover instan (sedikit membesar/glow/berubah warna) untuk memandu pemilih secara intuitif.
 
-### 4. Dashboard Panitia (Urutan Kehadiran)
-#### [MODIFY] [views.py](file:///c:/Users/go/sipoting/voting/views.py)
+### 4. Dashboard Panitia & Real-time Antrean
+#### [MODIFY] [views.py](file:///c:/Users/go/sipoting/voting/views.py) & [urls.py](file:///c:/Users/go/sipoting/voting/urls.py)
 - **Urutan Status Kehadiran Kustom**: Mengubah pengurutan daftar pemilih pada tab **Registrasi Kehadiran** agar diurutkan berdasarkan beban status (`status_pemilih`) kustom:
   1. **Terdaftar** (registered) - Paling atas untuk memudahkan pencarian/verifikasi warga baru datang.
   2. **Hadir di TPS (Menunggu)** (present).
   3. **Sudah Diberi Token** (token_given).
   4. **Selesai Memilih** (voted) - Di paling bawah karena proses hak pilihnya sudah tuntas.
 - Di dalam masing-masing kelompok status tersebut, pemilih tetap diurutkan secara alfabetis berdasarkan nama lengkap (`voter__nama_lengkap`).
+- **[NEW] API Antrean Pemilih Hadir (`api_present_voters`)**: Menambahkan endpoint JSON `/api/present-voters/` yang mengembalikan semua pemilih aktif dengan status `'present'` (Hadir di TPS & Mengantre).
+
+#### [MODIFY] [committee_dashboard.html](file:///c:/Users/go/sipoting/voting/templates/voting/committee_dashboard.html)
+- **Polling JavaScript Real-Time**: Menambahkan logika polling pada tab **Pembagian Token** yang memanggil `/api/present-voters/` setiap 7 detik. Ketika ada pemilih baru yang melakukan verifikasi wajah atau diregistrasi kehadirannya oleh panitia di tab terpisah, nama mereka akan otomatis ditambahkan ke baris tabel antrean pembagian token secara real-time tanpa perlu refresh halaman.
+
+---
 
 ---
 

@@ -137,6 +137,9 @@ def create_session(request):
     return redirect('committee_dashboard')
 
 
+REPLAY_TRIGGER_TOKENS = {}
+
+
 @login_required
 @role_required(['committee', 'admin'])
 def change_session_status(request):
@@ -165,13 +168,15 @@ def change_session_status(request):
 
                 session.status = new_status
                 session.save()
+                
+                if new_status == 'published':
+                    import time
+                    REPLAY_TRIGGER_TOKENS[session.id] = str(int(time.time() * 1000))
+                    
                 messages.success(request, f"Status pemilihan berhasil diubah menjadi: {session.get_status_display()}")
         else:
             messages.error(request, "Tidak ada masa pemilihan aktif.")
     return redirect('committee_dashboard')
-
-
-REPLAY_TRIGGER_TOKENS = {}
 
 @login_required
 @role_required(['committee', 'admin'])
@@ -692,6 +697,9 @@ def reset_voting_session(request):
             session.status = 'preparation'
             session.save()
             
+            # Clear replay token
+            REPLAY_TRIGGER_TOKENS[session.id] = "0"
+            
             # 2. Clear/reset votes (AnonymousVote)
             AnonymousVote.objects.filter(election_session=session).delete()
             
@@ -776,3 +784,34 @@ def api_integrity_stats(request):
         'votes_sequence': votes_sequence,
         'animation_token': REPLAY_TRIGGER_TOKENS.get(session.id, "0")
     })
+
+
+@login_required
+@role_required(['committee', 'admin'])
+def api_present_voters(request):
+    session = ElectionSession.get_active_session()
+    if not session:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'No active session'
+        }, status=404)
+        
+    present_voters = VoterProfile.objects.filter(
+        election_session=session,
+        status_pemilih='present'
+    ).select_related('voter').order_by('voter__nama_lengkap')
+    
+    voters_data = []
+    for v in present_voters:
+        voters_data.append({
+            'id': v.id,
+            'nama_lengkap': v.voter.nama_lengkap,
+            'deskripsi': v.deskripsi or "-",
+            'nomor_identitas': v.voter.nomor_identitas,
+        })
+        
+    return JsonResponse({
+        'status': 'success',
+        'present_voters': voters_data
+    })
+

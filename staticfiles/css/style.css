@@ -216,6 +216,31 @@ a {
     gap: 1.5rem;
 }
 
+/* Candidate Grid (Flexbox centered layout) */
+.candidate-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.5rem;
+}
+
+.candidate-grid > .candidate-card {
+    flex: 0 0 calc(33.333% - 1rem);
+    box-sizing: border-box;
+}
+
+@media (max-width: 992px) {
+    .candidate-grid > .candidate-card {
+        flex: 0 0 calc(50% - 0.75rem);
+    }
+}
+
+@media (max-width: 640px) {
+    .candidate-grid > .candidate-card {
+        flex: 0 0 100%;
+    }
+}
+
 /* Inputs & Form Fields */
 .form-group {
     margin-bottom: 1.25rem;

@@ -435,7 +435,8 @@
             .then(data => {
                 if (data.status === 'success') {
                     // Check if status transitioned to published in real time!
-                    if (data.session_status === 'published' && sessionStatus !== 'published' && !sessionStorage.getItem(sessionKey)) {
+                    if (data.session_status === 'published' && sessionStatus !== 'published') {
+                        sessionStorage.removeItem(sessionKey);
                         location.reload(); // Refresh page to trigger the countdown experience!
                         return;
                     }

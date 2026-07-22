@@ -366,7 +366,7 @@
                             <th style="text-align: right;">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="token-distribution-queue-body">
                         {% for voter in present_voters %}
                              <tr>
                                  <td>
@@ -660,4 +660,59 @@ function toggleExcluded(voterId, isChecked) {
     });
 }
 </script>
+
+{% if active_tab == 'token' and session.status == 'voting' %}
+<script>
+    (function() {
+        function pollQueue() {
+            fetch('{% url "api_present_voters" %}')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const tbody = document.getElementById('token-distribution-queue-body');
+                        if (!tbody) return;
+                        
+                        if (data.present_voters.length === 0) {
+                            tbody.innerHTML = `
+                                <tr>
+                                    <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                        Saat ini tidak ada pemilih dalam antrean.
+                                    </td>
+                                </tr>
+                            `;
+                            return;
+                        }
+                        
+                        let html = '';
+                        data.present_voters.forEach(v => {
+                            let url = "{% url 'distribute_token' 0 %}".replace('0', v.id);
+                            html += `
+                                 <tr>
+                                     <td>
+                                         <div style="font-weight: 600;">${v.nama_lengkap}</div>
+                                         <div style="font-size: 0.8rem; color: var(--text-muted);">${v.deskripsi}</div>
+                                     </td>
+                                     <td style="font-family: monospace;">${v.nomor_identitas}</td>
+                                    <td>
+                                        <span class="badge badge-present">Hadir (Mengantre)</span>
+                                    </td>
+                                    <td style="text-align: right;">
+                                        <a href="${url}" class="btn btn-primary btn-sm">
+                                            🎟️ Serahkan Token Fisik
+                                        </a>
+                                    </td>
+                                </tr>
+                            `;
+                        });
+                        tbody.innerHTML = html;
+                    }
+                })
+                .catch(err => console.error("Error polling queue:", err));
+        }
+        
+        pollQueue();
+        setInterval(pollQueue, 7000);
+    })();
+</script>
+{% endif %}
 {% endblock %}

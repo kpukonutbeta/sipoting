@@ -11,7 +11,7 @@
 {% endblock %}
 
 {% block content %}
-<div id="content-main" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+<div id="content-main" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem;">
   
   <!-- Opsi 1: Google Sheets -->
   <form action="" method="post" id="import-form">
@@ -61,7 +61,7 @@
     </div>
   </form>
 
-  <!-- Opsi 2: Copy dari Sesi Lain -->
+  <!-- Opsi 2: Salin DPT dari Sesi Pemilihan Lain -->
   <form action="" method="post" id="copy-form">
     {% csrf_token %}
     <input type="hidden" name="action_type" value="copy_session">
@@ -109,6 +109,56 @@
         
         <div class="submit-row" style="margin: 0; padding: 10px 0; background: none; border: none;">
           <input type="submit" value="Salin Data DPT" class="default">
+        </div>
+      </fieldset>
+    </div>
+  </form>
+
+  <!-- Opsi 3: File Excel (.xlsx) -->
+  <form action="" method="post" enctype="multipart/form-data" id="import-excel-form">
+    {% csrf_token %}
+    <input type="hidden" name="action_type" value="import_excel">
+    <div>
+      <fieldset class="module aligned" style="height: 100%;">
+        <h2>Opsi 3: Import DPT dari File Excel (.xlsx)</h2>
+        <div class="description" style="padding: 10px; margin-bottom: 15px; background: #fffde7; border-left: 4px solid #fbc02d; font-size: 0.95rem; color: #333;">
+          <p><strong>Panduan Impor Excel:</strong></p>
+          <ul style="padding-left: 1.25rem;">
+            <li>File harus berformat <strong>.xlsx</strong>.</li>
+            <li>Data wajib: <strong>NISN</strong> (nomor identitas) dan <strong>Nama</strong> (nama lengkap).</li>
+            <li>Gabungan otomatis untuk deskripsi: <strong>NIS</strong>, <strong>Kelas</strong>, <strong>Tempat Lahir</strong>, <strong>Tanggal Lahir</strong>.</li>
+            <li>Kolom <strong>J/K</strong> atau <strong>Jenis Kelamin</strong> akan diimpor sebagai Jenis Kelamin.</li>
+          </ul>
+        </div>
+        
+        <div class="form-row">
+          <div>
+            <label class="required" for="id_excel_file">Pilih File Excel (.xlsx):</label>
+            <input type="file" name="excel_file" id="id_excel_file" accept=".xlsx" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label class="required" for="id_excel_election_session">Sesi Pemilihan Tujuan:</label>
+            <select name="election_session" id="id_excel_election_session" required>
+              {% for session in sessions %}
+                <option value="{{ session.id }}" {% if session.id == active_session.id %}selected{% endif %}>{{ session.nama }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label for="id_excel_clear_existing">Hapus data lama:</label>
+            <input type="checkbox" name="clear_existing" id="id_excel_clear_existing" value="1">
+            <span class="help" style="display: inline; margin-left: 5px;">Hapus DPT lama di sesi tujuan sebelum impor.</span>
+          </div>
+        </div>
+        
+        <div class="submit-row" style="margin: 0; padding: 10px 0; background: none; border: none;">
+          <input type="submit" value="Impor dari Excel" class="default">
         </div>
       </fieldset>
     </div>

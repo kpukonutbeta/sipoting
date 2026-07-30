@@ -68,8 +68,13 @@ class CandidateProfile(models.Model):
 
 
 class VoterMaster(models.Model):
+    GENDER_CHOICES = (
+        ('L', 'Laki-Laki'),
+        ('P', 'Perempuan'),
+    )
     nomor_identitas = models.CharField(max_length=50, unique=True, verbose_name="NIK/NIP/NISN")
     nama_lengkap = models.CharField(max_length=150, verbose_name="Nama Lengkap")
+    jenis_kelamin = models.CharField(max_length=10, choices=GENDER_CHOICES, blank=True, null=True, verbose_name="Jenis Kelamin")
     email = models.EmailField(blank=True, null=True, verbose_name="Email")
     photo = models.ImageField(upload_to='photos/', blank=True, null=True, verbose_name="Foto Resmi")
     face_descriptor = models.TextField(blank=True, null=True, verbose_name="Deskriptor Wajah (JSON)")
@@ -107,6 +112,7 @@ class VoteToken(models.Model):
     code = models.CharField(max_length=50, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     is_distributed = models.BooleanField(default=False, verbose_name="Sudah Diserahkan")
+    distributed_at = models.DateTimeField(null=True, blank=True, verbose_name="Waktu Diserahkan")
     is_used = models.BooleanField(default=False)
 
     def __str__(self):
@@ -114,12 +120,19 @@ class VoteToken(models.Model):
         return f"Token: {self.code} ({status_str})"
 
     def is_valid(self):
-        return not self.is_used and self.election_session.status == 'voting'
+        if self.is_used or self.election_session.status != 'voting':
+            return False
+        if not self.distributed_at:
+            return False
+        from datetime import timedelta
+        expiry_limit = self.distributed_at + timedelta(minutes=self.election_session.token_expiry_minutes)
+        return timezone.now() <= expiry_limit
 
 
 class AnonymousVote(models.Model):
     election_session = models.ForeignKey(ElectionSession, on_delete=models.CASCADE, related_name='votes')
     candidate = models.ForeignKey(CandidateProfile, on_delete=models.CASCADE, related_name='votes')
+    vote_token = models.OneToOneField(VoteToken, on_delete=models.CASCADE, related_name='vote', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

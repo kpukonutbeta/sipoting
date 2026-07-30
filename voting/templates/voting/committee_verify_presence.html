@@ -9,14 +9,22 @@
         <div style="text-align: center; margin-bottom: 2rem;">
             <div style="font-size: 3rem; margin-bottom: 0.5rem;">🔍</div>
             <h2 style="font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em;">
-                {% if voter.voter.face_descriptor %}
+                {% if is_test %}
+                    🧪 Uji Coba Verifikasi Wajah Pemilih
+                {% elif is_re_register %}
+                    Registrasi Ulang Wajah Pemilih (DPT)
+                {% elif voter.voter.face_descriptor %}
                     Verifikasi Wajah Pemilih
                 {% else %}
                     Registrasi Wajah Pemilih (DPT)
                 {% endif %}
             </h2>
             <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.25rem;">
-                {% if voter.voter.face_descriptor %}
+                {% if is_test %}
+                    Uji kecocokan wajah pemilih langsung dengan data biometrik terdaftar sebelum pemungutan suara.
+                {% elif is_re_register %}
+                    Lakukan pemindaian wajah baru untuk memperbarui data biometrik pemilih ini.
+                {% elif voter.voter.face_descriptor %}
                     Pemindaian biometrik untuk mencocokkan wajah pemilih saat registrasi kehadiran TPS.
                 {% else %}
                     Pemilih ini belum memiliki data biometrik. Lakukan pemindaian wajah untuk mengaktifkan status pemilih.
@@ -28,6 +36,7 @@
             {% csrf_token %}
             
             <input type="hidden" name="face_descriptor" id="id_face_descriptor" value="" />
+            <input type="hidden" name="verification_type" id="id_verification_type" value="" />
 
             <!-- Webcam Pemindaian Panel -->
             <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 1.5rem;">
@@ -73,7 +82,13 @@
                     <tr style="background: transparent;">
                         <td style="padding: 0.4rem 0; font-weight: 600; color: var(--text-muted); font-size: 0.9rem; border: none;">Status Saat Ini</td>
                         <td style="padding: 0.4rem 0; border: none;">: 
-                            <span class="badge badge-registered">Belum Hadir (Terdaftar DPT)</span>
+                            <span class="badge badge-{{ voter.status_pemilih }}">
+                                {% if is_test %}
+                                    Uji Coba Wajah ({{ voter.get_status_pemilih_display }})
+                                {% else %}
+                                    {{ voter.get_status_pemilih_display }}
+                                {% endif %}
+                            </span>
                         </td>
                     </tr>
                 </table>
@@ -102,13 +117,29 @@
                     {% endif %}
                 </button>
 
-                <div style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem;">
-                    <button type="submit" class="btn btn-warning btn-sm" onclick="bypassManual(event)">
-                        👋 Bypass Manual (Tanpa Wajah)
-                    </button>
-                    <a href="{% url 'committee_dashboard' %}?tab=presence" class="btn btn-secondary btn-sm">
-                        Batal
+                <!-- Panel Uji Coba Sukses -->
+                <div id="test-success-panel" style="display: none; flex-direction: column; gap: 0.75rem; width: 100%;">
+                    <a href="{% url 'committee_dashboard' %}?tab=voters" class="btn btn-success" style="width: 100%; padding: 0.85rem; justify-content: center; display: inline-flex; font-weight: 700;">
+                        ✅ Selesai & Kembali
                     </a>
+                    <button type="button" class="btn btn-secondary" style="width: 100%; padding: 0.85rem; justify-content: center;" onclick="resetCamera()">
+                        🔄 Uji Coba Lagi
+                    </button>
+                </div>
+
+                <div id="bypass-panel" style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem;">
+                    {% if not is_test %}
+                        <button type="submit" class="btn btn-warning btn-sm" onclick="bypassManual(event)">
+                            👋 Bypass Manual (Tanpa Wajah)
+                        </button>
+                        <a href="{% url 'committee_dashboard' %}?tab=presence" class="btn btn-secondary btn-sm">
+                            Batal
+                        </a>
+                    {% else %}
+                        <a href="{% url 'committee_dashboard' %}?tab=voters" class="btn btn-secondary btn-sm">
+                            Kembali ke Dashboard
+                        </a>
+                    {% endif %}
                 </div>
             </div>
 
@@ -133,9 +164,12 @@
     const facePreview = document.getElementById('face-preview');
     const form = document.getElementById('presence-form');
     const inputDescriptor = document.getElementById('id_face_descriptor');
+    const inputVerificationType = document.getElementById('id_verification_type');
 
     // Check if voter has a registered descriptor
-    const hasRegisteredFace = {% if voter.voter.face_descriptor %}true{% else %}false{% endif %};
+    const hasRegisteredFace = {% if voter.voter.face_descriptor and not is_re_register %}true{% else %}false{% endif %};
+    const isReRegister = {% if is_re_register %}true{% else %}false{% endif %};
+    const isTest = {% if is_test %}true{% else %}false{% endif %};
     let registeredDescriptor = null;
     if (hasRegisteredFace) {
         const registeredDescriptorRaw = JSON.parse('{{ voter.voter.face_descriptor|safe }}');
@@ -238,7 +272,10 @@
                                 
                                 clearInterval(detectionLoop);
                                 
-                                if (hasRegisteredFace) {
+                                if (isTest) {
+                                    liveIndicator.innerText = "🎉 Wajah COCOK! Uji coba verifikasi biometrik sukses (~" + matchPercentage + "%).";
+                                    captureAndShowTestSuccess();
+                                } else if (hasRegisteredFace) {
                                     liveIndicator.innerText = "🎉 Wajah COCOK! Mengonfirmasi kehadiran...";
                                     captureAndSubmit();
                                 } else {
@@ -323,6 +360,7 @@
         // Store descriptor in hidden input field
         const descriptorArray = Array.from(verifiedDescriptor);
         inputDescriptor.value = JSON.stringify(descriptorArray);
+        inputVerificationType.value = 'register';
 
         // UI Updates
         btnSubmit.style.display = "inline-flex";
@@ -330,10 +368,21 @@
 
     function resetCamera() {
         inputDescriptor.value = "";
+        inputVerificationType.value = "";
         btnSubmit.style.display = "none";
         btnResetCam.style.display = "none";
         btnCapture.style.display = "none";
-        registeredDescriptor = null;
+        document.getElementById('test-success-panel').style.display = "none";
+        if (document.getElementById('bypass-panel')) {
+            document.getElementById('bypass-panel').style.display = "flex";
+        }
+        
+        if (isTest) {
+            const registeredDescriptorRaw = JSON.parse('{{ voter.voter.face_descriptor|safe }}');
+            registeredDescriptor = new Float32Array(registeredDescriptorRaw);
+        } else {
+            registeredDescriptor = null;
+        }
         currentDescriptor = null;
         if (detectionLoop) {
             clearInterval(detectionLoop);
@@ -342,6 +391,33 @@
             localStream.getTracks().forEach(track => track.stop());
         }
         startCamera();
+    }
+
+    function captureAndShowTestSuccess() {
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = video.videoWidth;
+        tempCanvas.height = video.videoHeight;
+        const ctx = tempCanvas.getContext('2d');
+        ctx.translate(tempCanvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+        
+        facePreview.src = tempCanvas.toDataURL('image/webp');
+        facePreview.style.display = "block";
+        video.style.display = "none";
+        canvas.style.display = "none";
+
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+        }
+
+        btnSubmit.style.display = "none";
+        btnResetCam.style.display = "none";
+        btnCapture.style.display = "none";
+        if (document.getElementById('bypass-panel')) {
+            document.getElementById('bypass-panel').style.display = "none";
+        }
+        document.getElementById('test-success-panel').style.display = "flex";
     }
 
     function captureAndSubmit() {
@@ -363,6 +439,8 @@
             localStream.getTracks().forEach(track => track.stop());
         }
 
+        inputVerificationType.value = 'face';
+
         setTimeout(() => {
             form.submit();
         }, 1200);
@@ -370,6 +448,7 @@
 
     function bypassManual(event) {
         inputDescriptor.value = "";
+        inputVerificationType.value = "bypass";
         if (localStream) {
             localStream.getTracks().forEach(track => track.stop());
         }
@@ -377,6 +456,13 @@
             clearInterval(detectionLoop);
         }
     }
+
+    form.addEventListener('submit', function(e) {
+        if (!inputVerificationType.value) {
+            e.preventDefault();
+            alert("Silakan lakukan verifikasi wajah terlebih dahulu atau gunakan Bypass Manual.");
+        }
+    });
 
     window.onload = loadModels;
 </script>

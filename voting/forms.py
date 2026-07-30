@@ -15,6 +15,12 @@ class CommitteeVoterRegisterForm(forms.ModelForm):
         label="Nama Lengkap",
         widget=forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'Nama lengkap pemilih'})
     )
+    jenis_kelamin = forms.ChoiceField(
+        choices=(('', '-- Pilih Jenis Kelamin --'), ('L', 'Laki-Laki'), ('P', 'Perempuan')),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-input'}),
+        label="Jenis Kelamin"
+    )
     deskripsi = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={'class': 'form-input', 'rows': 2, 'placeholder': 'Kelas XII-IPA-1, dll.'}),
@@ -44,12 +50,14 @@ class CommitteeVoterRegisterForm(forms.ModelForm):
         from .models import VoterMaster
         nik = self.cleaned_data.get('nomor_identitas')
         nama = self.cleaned_data.get('nama_lengkap')
+        jk = self.cleaned_data.get('jenis_kelamin')
         face = self.cleaned_data.get('face_descriptor')
         
         voter, created = VoterMaster.objects.update_or_create(
             nomor_identitas=nik,
             defaults={
                 'nama_lengkap': nama,
+                'jenis_kelamin': jk,
             }
         )
         if face:

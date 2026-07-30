@@ -4,7 +4,8 @@ from .models import CustomUser, CandidateProfile, VoterProfile, ElectionSession,
 
 @admin.register(VoterMaster)
 class VoterMasterAdmin(admin.ModelAdmin):
-    list_display = ('nomor_identitas', 'nama_lengkap', 'email')
+    list_display = ('nomor_identitas', 'nama_lengkap', 'jenis_kelamin', 'email')
+    list_filter = ('jenis_kelamin',)
     search_fields = ('nomor_identitas', 'nama_lengkap', 'email')
     ordering = ('nama_lengkap',)
 
@@ -207,8 +208,8 @@ class CandidateProfileAdmin(admin.ModelAdmin):
 
 @admin.register(VoterProfile)
 class VoterProfileAdmin(admin.ModelAdmin):
-    list_display = ('election_session', 'get_nomor_identitas', 'get_nama_lengkap', 'deskripsi', 'status_pemilih', 'is_excluded')
-    list_filter = ('election_session', 'status_pemilih', 'is_excluded')
+    list_display = ('election_session', 'get_nomor_identitas', 'get_nama_lengkap', 'get_jenis_kelamin', 'deskripsi', 'status_pemilih', 'is_excluded')
+    list_filter = ('election_session', 'voter__jenis_kelamin', 'status_pemilih', 'is_excluded')
     search_fields = ('voter__nomor_identitas', 'voter__nama_lengkap', 'voter__email', 'deskripsi')
     ordering = ('election_session', 'voter__nama_lengkap')
 
@@ -221,6 +222,11 @@ class VoterProfileAdmin(admin.ModelAdmin):
         return obj.voter.nama_lengkap if obj.voter else 'Belum Terasosiasi'
     get_nama_lengkap.short_description = 'Nama Lengkap'
     get_nama_lengkap.admin_order_field = 'voter__nama_lengkap'
+
+    def get_jenis_kelamin(self, obj):
+        return obj.voter.get_jenis_kelamin_display() if (obj.voter and obj.voter.jenis_kelamin) else '-'
+    get_jenis_kelamin.short_description = 'Jenis Kelamin'
+    get_jenis_kelamin.admin_order_field = 'voter__jenis_kelamin'
 
     def get_urls(self):
         urls = super().get_urls()
@@ -319,6 +325,147 @@ class VoterProfileAdmin(admin.ModelAdmin):
                 messages.success(request, f"Berhasil mengimpor {imported_count} DPT ke sesi '{election_session.nama}'.")
                 return redirect(reverse('admin:voting_voterprofile_changelist'))
 
+            elif action_type == 'import_excel':
+                excel_file = request.FILES.get('excel_file')
+                session_id = request.POST.get('election_session')
+                clear_existing = request.POST.get('clear_existing') == '1'
+
+                if not excel_file:
+                    messages.error(request, "Silakan pilih file Excel (.xlsx) untuk diimpor.")
+                    return redirect(request.path)
+
+                try:
+                    election_session = ElectionSession.objects.get(id=session_id)
+                except ElectionSession.DoesNotExist:
+                    messages.error(request, "Sesi pemilihan tidak ditemukan.")
+                    return redirect(request.path)
+
+                import openpyxl
+                from datetime import date, datetime
+                
+                try:
+                    wb = openpyxl.load_workbook(excel_file, data_only=True)
+                    sheet = wb.active
+                except Exception as e:
+                    messages.error(request, f"Gagal membaca file Excel. Pastikan file berformat .xlsx yang valid. Error: {e}")
+                    return redirect(request.path)
+
+                if sheet.max_row < 3:
+                    messages.error(request, "File Excel tidak memiliki baris data (data harus mulai pada baris ke-3).")
+                    return redirect(request.path)
+
+                headers = [sheet.cell(1, c).value for c in range(1, sheet.max_column + 1)]
+                header_map = {}
+                for idx, h in enumerate(headers):
+                    if not h:
+                        continue
+                    h_str = str(h).strip().lower()
+                    if h_str == 'nisn':
+                        header_map['nisn'] = idx
+                    elif h_str == 'nama':
+                        header_map['nama'] = idx
+                    elif h_str in ['j/k', 'jenis kelamin']:
+                        if 'jenis_kelamin' not in header_map or h_str == 'j/k':
+                            header_map['jenis_kelamin'] = idx
+                    elif h_str == 'nis':
+                        header_map['nis'] = idx
+                    elif h_str == 'tempat lahir':
+                        header_map['tempat_lahir'] = idx
+                    elif h_str == 'tanggal lahir':
+                        header_map['tanggal_lahir'] = idx
+                    elif h_str == 'kelas':
+                        if 'kelas' not in header_map:
+                            header_map['kelas'] = []
+                        header_map['kelas'].append(idx)
+
+                required_cols = ['nisn', 'nama']
+                missing = [c for c in required_cols if c not in header_map]
+                if missing:
+                    messages.error(request, f"Kolom wajib tidak ditemukan di file Excel: {', '.join(missing)}")
+                    return redirect(request.path)
+
+                kelas_idx = header_map['kelas'][-1] if header_map.get('kelas') else None
+
+                imported_count = 0
+                try:
+                    with transaction.atomic():
+                        if clear_existing:
+                            VoterProfile.objects.filter(election_session=election_session).delete()
+
+                        for r in range(3, sheet.max_row + 1):
+                            row = [sheet.cell(r, c).value for c in range(1, sheet.max_column + 1)]
+                            if not row or not any(row):
+                                continue
+
+                            nisn = str(row[header_map['nisn']]).strip() if row[header_map['nisn']] is not None else ""
+                            if not nisn:
+                                continue
+
+                            nama_lengkap = str(row[header_map['nama']]).strip() if row[header_map['nama']] is not None else ""
+                            
+                            # Gender parsing
+                            jk_val = ""
+                            if 'jenis_kelamin' in header_map:
+                                val = str(row[header_map['jenis_kelamin']]).strip().upper()
+                                if val in ['L', 'LAKI-LAKI', 'LAKI - LAKI']:
+                                    jk_val = 'L'
+                                elif val in ['P', 'PEREMPUAN']:
+                                    jk_val = 'P'
+
+                            # Description composition
+                            desc_parts = []
+                            if 'nis' in header_map:
+                                nis_val = str(row[header_map['nis']]).strip() if row[header_map['nis']] is not None else ""
+                                if nis_val:
+                                    desc_parts.append(f"NIS: {nis_val}")
+                            
+                            if kelas_idx is not None:
+                                kelas_val = str(row[kelas_idx]).strip() if row[kelas_idx] is not None else ""
+                                if kelas_val:
+                                    desc_parts.append(f"Kelas: {kelas_val}")
+                                    
+                            if 'tempat_lahir' in header_map:
+                                tempat_val = str(row[header_map['tempat_lahir']]).strip() if row[header_map['tempat_lahir']] is not None else ""
+                                if tempat_val:
+                                    desc_parts.append(f"Tempat Lahir: {tempat_val}")
+                                    
+                            if 'tanggal_lahir' in header_map:
+                                tgl_val = row[header_map['tanggal_lahir']]
+                                if isinstance(tgl_val, (date, datetime)):
+                                    tgl_str = tgl_val.strftime('%d-%m-%Y')
+                                else:
+                                    tgl_str = str(tgl_val).strip() if tgl_val is not None else ""
+                                if tgl_str:
+                                    desc_parts.append(f"Tanggal Lahir: {tgl_str}")
+                                    
+                            deskripsi = ", ".join(desc_parts)
+
+                            # Save VoterMaster
+                            voter, created = VoterMaster.objects.update_or_create(
+                                nomor_identitas=nisn,
+                                defaults={
+                                    'nama_lengkap': nama_lengkap,
+                                    'jenis_kelamin': jk_val,
+                                }
+                            )
+
+                            # Save VoterProfile
+                            VoterProfile.objects.update_or_create(
+                                election_session=election_session,
+                                voter=voter,
+                                defaults={
+                                    'deskripsi': deskripsi,
+                                    'status_pemilih': 'registered',
+                                }
+                            )
+                            imported_count += 1
+                except Exception as e:
+                    messages.error(request, f"Gagal menyimpan data DPT. Error: {e}")
+                    return redirect(request.path)
+
+                messages.success(request, f"Berhasil mengimpor {imported_count} DPT dari file Excel ke sesi '{election_session.nama}'.")
+                return redirect(reverse('admin:voting_voterprofile_changelist'))
+
             elif action_type == 'copy_session':
                 source_session_id = request.POST.get('source_session')
                 target_session_id = request.POST.get('target_session')
@@ -384,10 +531,10 @@ class ElectionSessionAdmin(admin.ModelAdmin):
 
 @admin.register(VoteToken)
 class VoteTokenAdmin(admin.ModelAdmin):
-    list_display = ('code', 'election_session', 'created_at', 'is_distributed', 'is_used', 'is_valid')
+    list_display = ('code', 'election_session', 'created_at', 'is_distributed', 'distributed_at', 'is_used', 'is_valid')
     list_filter = ('is_used', 'is_distributed')
     search_fields = ('code', 'election_session__nama')
-    readonly_fields = ('code', 'election_session', 'created_at')
+    readonly_fields = ('code', 'election_session', 'created_at', 'distributed_at')
 
 @admin.register(AnonymousVote)
 class AnonymousVoteAdmin(admin.ModelAdmin):

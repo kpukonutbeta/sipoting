@@ -2,6 +2,10 @@
 
 {% block title %}Dashboard Panitia - SIPOTING{% endblock %}
 
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+{% endblock %}
+
 {% block content %}
 <div class="animated">
     
@@ -152,7 +156,9 @@
                 <a href="?tab=token" class="tab-link {% if active_tab == 'token' %}active{% endif %}">🎟️ Pembagian Token</a>
             {% endif %}
             <a href="?tab=monitor" class="tab-link {% if active_tab == 'monitor' %}active{% endif %}">⚖️ Monitor & Rekonsiliasi</a>
-            <a href="?tab=results" class="tab-link {% if active_tab == 'results' %}active{% endif %}">📊 Hasil & Publikasi</a>
+            {% if session.status == 'published' or session.status == 'closed' %}
+                <a href="?tab=results" class="tab-link {% if active_tab == 'results' %}active{% endif %}">📊 Hasil & Publikasi</a>
+            {% endif %}
         </div>
 
         <!-- TAB: DAFTAR DPT (voters) -->
@@ -165,11 +171,9 @@
 
             <form method="GET" class="search-container">
                 <input type="hidden" name="tab" value="voters">
-                <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, NISN, atau Nama Pemilih..." value="{{ voter_query }}">
+                <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, NISN, atau Nama Pemilih..." value="">
                 <button type="submit" class="btn btn-primary">🔍 Cari</button>
-                {% if voter_query %}
-                    <a href="?tab=voters" class="btn btn-secondary">Reset</a>
-                {% endif %}
+                <button type="button" class="btn btn-secondary btn-reset-filter" style="display: none;">Reset</button>
             </form>
 
             <div class="table-container">
@@ -189,7 +193,7 @@
                                 <td style="font-family: monospace; font-weight: 600;">{{ voter.voter.nomor_identitas|default:"-" }}</td>
                                 <td>
                                     <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
-                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.email|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.get_jenis_kelamin_display|default:"-" }} | {{ voter.voter.email|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
                                 </td>
                                 <td style="text-align: center;">
                                     {% if voter.voter.face_descriptor %}
@@ -211,7 +215,16 @@
                                             <span style="color: var(--text-muted); font-size: 0.85rem;">Terkunci</span>
                                         {% endif %}
                                     {% else %}
-                                        <span style="color: var(--text-muted); font-size: 0.85rem;">Selesai</span>
+                                        <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                                            <a href="{% url 'committee_verify_presence' voter.id %}?test=true" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                                🧪 Uji Wajah
+                                            </a>
+                                            {% if session.status == 'voter_reg' or session.status == 'preparation' or session.status == 'voting' %}
+                                                <a href="{% url 'committee_verify_presence' voter.id %}?re_register=true" class="btn btn-warning btn-sm" style="display: inline-flex; align-items: center; gap: 0.25rem; background: var(--color-warning); color: #fff;">
+                                                    🔄 Reg Ulang Wajah
+                                                </a>
+                                            {% endif %}
+                                        </div>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -295,11 +308,9 @@
 
             <form method="GET" class="search-container">
                 <input type="hidden" name="tab" value="presence">
-                <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, NISN, atau Nama Pemilih..." value="{{ voter_query }}">
+                <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, NISN, atau Nama Pemilih..." value="">
                 <button type="submit" class="btn btn-primary">🔍 Cari</button>
-                {% if voter_query %}
-                    <a href="?tab=presence" class="btn btn-secondary">Reset</a>
-                {% endif %}
+                <button type="button" class="btn btn-secondary btn-reset-filter" style="display: none;">Reset</button>
             </form>
 
             <div class="table-container">
@@ -318,7 +329,7 @@
                                 <td style="font-family: monospace; font-weight: 600;">{{ voter.voter.nomor_identitas|default:"-" }}</td>
                                 <td>
                                     <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
-                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.email|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.get_jenis_kelamin_display|default:"-" }} | {{ voter.voter.email|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
                                 </td>
                                 <td>
                                     <span class="badge badge-{{ voter.status_pemilih }}">
@@ -371,7 +382,7 @@
                              <tr>
                                  <td>
                                      <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
-                                     <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.deskripsi|default:"-" }}</div>
+                                     <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.get_jenis_kelamin_display|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
                                  </td>
                                  <td style="font-family: monospace;">{{ voter.voter.nomor_identitas }}</td>
                                 <td>
@@ -405,16 +416,21 @@
         <div class="card" style="margin-bottom: 2rem;">
             <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1.5rem;">⚖️ Validasi Integritas Data TPS (Jujur & Adil)</h3>
             
-            <div class="grid-cols-3" style="margin-bottom: 1.5rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem;">
                 
                 <div style="background: rgba(15, 23, 42, 0.4); padding: 1.25rem; border-radius: 0.75rem; border: 1px solid var(--border-color); text-align: center;">
-                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">DPT Masuk TPS (Hadir/Token/Memilih)</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">DPT Registrasi di TPS</div>
                     <div style="font-size: 2.25rem; font-weight: 800; color: var(--color-primary);">{{ tps_registered_voters }}</div>
                 </div>
 
                 <div style="background: rgba(15, 23, 42, 0.4); padding: 1.25rem; border-radius: 0.75rem; border: 1px solid var(--border-color); text-align: center;">
                     <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Token Terpakai</div>
                     <div style="font-size: 2.25rem; font-weight: 800; color: var(--color-primary);">{{ used_tokens_count }}</div>
+                </div>
+
+                <div style="background: rgba(15, 23, 42, 0.4); padding: 1.25rem; border-radius: 0.75rem; border: 1px solid var(--border-color); text-align: center;">
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Token Kadaluarsa</div>
+                    <div style="font-size: 2.25rem; font-weight: 800; color: var(--color-primary);">{{ expired_tokens_count }}</div>
                 </div>
 
                 <div style="background: rgba(15, 23, 42, 0.4); padding: 1.25rem; border-radius: 0.75rem; border: 1px solid var(--border-color); text-align: center;">
@@ -426,11 +442,11 @@
 
             {% if integrity_ok %}
                 <div class="alert alert-success" style="justify-content: center; font-size: 1rem; padding: 1rem;">
-                    🛡️ Rekonsiliasi Data Sukses: Jumlah Pemilih Hadir = Token Terpakai = Total Suara Terhitung.
+                    🛡️ Rekonsiliasi Data Sukses: Jumlah Token Terpakai sama dengan Total Suara Terhitung di kotak suara.
                 </div>
             {% else %}
                 <div class="alert alert-warning" style="justify-content: center; font-size: 1rem; padding: 1rem;">
-                    ⚠️ Peringatan: Terdapat ketidakcocokan jumlah data. Periksa token aktif yang belum digunakan.
+                    ⚠️ Peringatan: Terdapat ketidakcocokan jumlah data! Token Terpakai tidak sama dengan Total Suara Terhitung (indikasi manipulasi suara).
                 </div>
             {% endif %}
         </div>
@@ -624,10 +640,59 @@
                 </div>
             </div>
 
-            <div style="text-align: center; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+            <div style="text-align: center; border-top: 1px solid var(--border-color); padding-top: 1.5rem; margin-bottom: 2rem;">
                 <a href="{% url 'results_view' %}" class="btn btn-primary">
                     📊 Tampilkan Halaman Hasil Publik Lengkap
                 </a>
+            </div>
+
+            <!-- Audit Log / Proof of Vote (Audit Trail) -->
+            <div id="audit-section" class="card" style="background: rgba(30, 41, 59, 0.2); border-color: rgba(99, 102, 241, 0.15);">
+                <h3 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem; text-align: center; letter-spacing: -0.01em;">🛡️ Pembuktian & Audit Hasil Suara</h3>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; text-align: center; margin-bottom: 1.5rem;">
+                    Daftar lengkap pasangan Token dan Kandidat yang dipilih, diurutkan berdasarkan urutan waktu pencoblosan (audit log transparan).
+                </p>
+                
+                <div class="grid-cols-2" style="gap: 1.25rem; max-height: 400px; overflow-y: auto; padding-right: 0.5rem; margin-bottom: 1.5rem;">
+                    {% for vote in votes %}
+                        {% if vote.vote_token %}
+                            <div class="card" style="display: flex; flex-direction: row; gap: 0.75rem; align-items: center; background: rgba(15, 23, 42, 0.4); border-color: rgba(99, 102, 241, 0.2); padding: 0.75rem; border-radius: 0.5rem;">
+                                <!-- Token Card representation (Left) -->
+                                <div style="flex: 1; text-align: center; background: #fff; color: #000; border-radius: 0.35rem; padding: 0.5rem; border: 1px dashed #000; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                                    <div style="font-size: 0.5rem; font-weight: 700; color: #666; margin-bottom: 0.15rem; text-transform: uppercase; letter-spacing: 0.05em;">KARTU TOKEN</div>
+                                    <div style="background: white; padding: 0.15rem; border-radius: 0.15rem;">
+                                        <canvas class="qr-code-audit" data-code="{{ vote.vote_token.code }}" style="width: 50px; height: 50px; display: block;"></canvas>
+                                    </div>
+                                    <div style="font-family: monospace; font-size: 0.85rem; font-weight: 900; color: #6366f1; letter-spacing: 0.05em; margin-top: 0.25rem;">{{ vote.vote_token.code }}</div>
+                                </div>
+                                
+                                <!-- Arrow separator -->
+                                <div style="font-size: 1.25rem; color: #6366f1; font-weight: 700;">➡️</div>
+                                
+                                <!-- Candidate (Right) -->
+                                <div style="flex: 1; display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                                    <div style="width: 40px; height: 40px; min-width: 40px; border-radius: 50%; overflow: hidden; border: 2px solid #6366f1; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.05);">
+                                        {% if vote.candidate.photo %}
+                                            <img src="{{ vote.candidate.photo.url }}" style="width: 100%; height: 100%; object-fit: cover;" />
+                                        {% else %}
+                                            <div style="font-size: 1rem;">👤</div>
+                                        {% endif %}
+                                    </div>
+                                    <div style="min-width: 0;">
+                                        <div style="font-size: 0.75rem; color: #10b981; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.1rem;">NO. {{ vote.candidate.nomor_urut }}</div>
+                                        <div style="font-weight: 700; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff;">{{ vote.candidate.nama_lengkap }}</div>
+                                        <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 0.15rem;">Waktu: {{ vote.created_at|date:"H:i:s" }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% empty %}
+                        <div style="grid-column: span 2; text-align: center; color: var(--text-muted); padding: 2rem 1rem; border: 1px dashed rgba(255, 255, 255, 0.1); border-radius: 0.5rem; background: rgba(15, 23, 42, 0.2);">
+                            <div style="font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.7;">🗳️</div>
+                            <div style="font-weight: 600; color: var(--text-primary); font-size: 0.95rem;">Belum ada suara masuk.</div>
+                        </div>
+                    {% endfor %}
+                </div>
             </div>
         </div>
         {% endif %}
@@ -659,6 +724,116 @@ function toggleExcluded(voterId, isChecked) {
         alert('Terjadi kesalahan jaringan.');
     });
 }
+
+// Client-side real-time persistent DPT filtering
+document.addEventListener('DOMContentLoaded', () => {
+    const searchInputs = document.querySelectorAll('input[name="voter_search"]');
+    const forms = document.querySelectorAll('.search-container');
+    
+    // Prevent form submission to avoid reload
+    forms.forEach(form => {
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+        });
+    });
+
+    // Function to filter table rows
+    function applyFilter(query) {
+        query = query.toLowerCase().trim();
+        
+        // Show/hide reset buttons based on query
+        const resetBtns = document.querySelectorAll('.btn-reset-filter');
+        resetBtns.forEach(btn => {
+            btn.style.display = query ? 'inline-block' : 'none';
+        });
+
+        // Find all tables that have voter rows
+        const tables = document.querySelectorAll('.table-container table');
+        tables.forEach(table => {
+            const tbody = table.querySelector('tbody');
+            if (!tbody) return;
+            
+            // Remove old empty state row if present
+            const oldEmpty = tbody.querySelector('.js-empty-state-row');
+            if (oldEmpty) {
+                oldEmpty.remove();
+            }
+
+            const rows = tbody.querySelectorAll('tr');
+            let visibleCount = 0;
+            let totalVoters = 0;
+            
+            rows.forEach(row => {
+                // Ignore any special rows (like headers or empty state placeholders)
+                if (row.cells.length === 1 && row.querySelector('td').getAttribute('colspan')) {
+                    return;
+                }
+                
+                totalVoters++;
+                const text = row.innerText.toLowerCase();
+                if (text.includes(query)) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            // Handle empty state row dynamically
+            if (visibleCount === 0 && totalVoters > 0) {
+                const emptyRow = document.createElement('tr');
+                emptyRow.className = 'js-empty-state-row';
+                const td = document.createElement('td');
+                td.colSpan = 10; // cover all potential columns
+                td.style.textAlign = 'center';
+                td.style.color = 'var(--text-muted)';
+                td.style.padding = '2rem';
+                td.innerText = 'Tidak ada data pemilih ditemukan.';
+                emptyRow.appendChild(td);
+                tbody.appendChild(emptyRow);
+            }
+        });
+    }
+
+    // Load query from localStorage
+    const savedQuery = localStorage.getItem('dpt_filter_query') || '';
+    if (savedQuery) {
+        searchInputs.forEach(input => {
+            input.value = savedQuery;
+        });
+        applyFilter(savedQuery);
+    }
+
+    // Listen for input changes
+    searchInputs.forEach(input => {
+        input.addEventListener('input', (e) => {
+            const query = e.target.value;
+            localStorage.setItem('dpt_filter_query', query);
+            
+            // Sync all search inputs on the page
+            searchInputs.forEach(otherInput => {
+                if (otherInput !== input) {
+                    otherInput.value = query;
+                }
+            });
+            
+            applyFilter(query);
+        });
+    });
+    
+    // Add functionality to reset/clear filter
+    const resetButtons = document.querySelectorAll('.btn-reset-filter');
+    resetButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            localStorage.removeItem('dpt_filter_query');
+            searchInputs.forEach(input => {
+                input.value = '';
+            });
+            applyFilter('');
+        });
+    });
+});
 </script>
 
 {% if active_tab == 'token' and session.status == 'voting' %}
@@ -690,7 +865,7 @@ function toggleExcluded(voterId, isChecked) {
                                  <tr>
                                      <td>
                                          <div style="font-weight: 600;">${v.nama_lengkap}</div>
-                                         <div style="font-size: 0.8rem; color: var(--text-muted);">${v.deskripsi}</div>
+                                         <div style="font-size: 0.8rem; color: var(--text-muted);">${v.jenis_kelamin} | ${v.deskripsi}</div>
                                      </td>
                                      <td style="font-family: monospace;">${v.nomor_identitas}</td>
                                     <td>
@@ -713,6 +888,27 @@ function toggleExcluded(voterId, isChecked) {
         pollQueue();
         setInterval(pollQueue, 7000);
     })();
+</script>
+{% endif %}
+
+{% if active_tab == 'results' and session.status == 'published' or session.status == 'closed' %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.qr-code-audit').forEach(canvas => {
+            try {
+                new QRious({
+                    element: canvas,
+                    value: canvas.getAttribute('data-code'),
+                    size: 50,
+                    background: '#ffffff',
+                    foreground: '#000000',
+                    level: 'L'
+                });
+            } catch (e) {
+                console.error("Failed to draw audit QR:", e);
+            }
+        });
+    });
 </script>
 {% endif %}
 {% endblock %}

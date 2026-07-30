@@ -216,6 +216,12 @@ a {
     gap: 1.5rem;
 }
 
+.grid-cols-4 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.5rem;
+}
+
 /* Candidate Grid (Flexbox centered layout) */
 .candidate-grid {
     display: flex;

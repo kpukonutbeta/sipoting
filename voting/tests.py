@@ -1,3 +1,230 @@
 from django.test import TestCase
+from django.utils import timezone
+from datetime import timedelta
+from .models import ElectionSession, VoteToken, CustomUser, VoterMaster, VoterProfile, CandidateProfile, AnonymousVote
 
-# Create your tests here.
+class VoteTokenExpirationTest(TestCase):
+    def setUp(self):
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Uji Coba Expiry",
+            status="voting",
+            token_expiry_minutes=2
+        )
+        self.token = VoteToken.objects.create(
+            election_session=self.session,
+            code="TEST1234",
+            is_distributed=False,
+            is_used=False
+        )
+
+    def test_newly_generated_token_is_invalid_before_distribution(self):
+        # A token that is generated but not distributed must be invalid
+        self.assertFalse(self.token.is_valid())
+
+    def test_distributed_token_is_valid_within_expiry_period(self):
+        # Distribute token now
+        self.token.is_distributed = True
+        self.token.distributed_at = timezone.now()
+        self.token.save()
+
+        self.assertTrue(self.token.is_valid())
+
+    def test_distributed_token_is_invalid_after_expiry_period(self):
+        # Distribute token 3 minutes ago (expiry is 2 minutes)
+        self.token.is_distributed = True
+        self.token.distributed_at = timezone.now() - timedelta(minutes=3)
+        self.token.save()
+
+        self.assertFalse(self.token.is_valid())
+
+    def test_used_token_is_invalid_even_if_not_expired(self):
+        self.token.is_distributed = True
+        self.token.distributed_at = timezone.now()
+        self.token.is_used = True
+        self.token.save()
+
+        self.assertFalse(self.token.is_valid())
+
+    def test_token_is_invalid_if_session_status_not_voting(self):
+        self.token.is_distributed = True
+        self.token.distributed_at = timezone.now()
+        self.token.save()
+        
+        # Change session status
+        self.session.status = "published"
+        self.session.save()
+
+        self.assertFalse(self.token.is_valid())
+
+
+class UjiWajahViewTest(TestCase):
+    def setUp(self):
+        # Create user with committee role
+        self.user = CustomUser.objects.create_user(
+            username="panitia_test",
+            password="password123",
+            role="committee"
+        )
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Uji Coba",
+            status="voting"
+        )
+        self.voter_master_with_face = VoterMaster.objects.create(
+            nomor_identitas="123456789",
+            nama_lengkap="Voter Wajah",
+            face_descriptor="[0.1, 0.2]"
+        )
+        self.voter_profile_with_face = VoterProfile.objects.create(
+            election_session=self.session,
+            voter=self.voter_master_with_face,
+            status_pemilih="registered"
+        )
+        self.voter_master_no_face = VoterMaster.objects.create(
+            nomor_identitas="987654321",
+            nama_lengkap="Voter No Wajah",
+            face_descriptor=""
+        )
+        self.voter_profile_no_face = VoterProfile.objects.create(
+            election_session=self.session,
+            voter=self.voter_master_no_face,
+            status_pemilih="registered"
+        )
+
+    def test_uji_wajah_view_accessible_with_registered_face(self):
+        self.client.login(username="panitia_test", password="password123")
+        response = self.client.get(f"/committee/presence/{self.voter_profile_with_face.id}/verify/?test=true")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Uji Coba Verifikasi Wajah")
+
+    def test_uji_wajah_view_redirects_if_no_registered_face(self):
+        self.client.login(username="panitia_test", password="password123")
+        response = self.client.get(f"/committee/presence/{self.voter_profile_no_face.id}/verify/?test=true")
+        self.assertEqual(response.status_code, 302) # redirects to dashboard
+        
+    def test_uji_wajah_view_ignores_registered_status_limit(self):
+        # Voter already voted, but is_test=true should still allow testing face
+        self.voter_profile_with_face.status_pemilih = "voted"
+        self.voter_profile_with_face.save()
+
+        self.client.login(username="panitia_test", password="password123")
+        response = self.client.get(f"/committee/presence/{self.voter_profile_with_face.id}/verify/?test=true")
+        self.assertEqual(response.status_code, 200)
+
+
+class ResultsProtectionTest(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username="panitia_test",
+            password="password123",
+            role="committee"
+        )
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Proteksi Hasil",
+            status="voting"
+        )
+
+    def test_committee_dashboard_redirects_results_tab_if_voting(self):
+        self.client.login(username="panitia_test", password="password123")
+        response = self.client.get("/committee/?tab=results")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_tab'], 'voters')
+
+    def test_results_view_redirects_to_home_if_voting(self):
+        response = self.client.get("/results/")
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, "/")
+
+    def test_api_integrity_stats_forbidden_if_voting(self):
+        response = self.client.get("/api/integrity-stats/")
+        self.assertEqual(response.status_code, 403)
+
+class AuditTrailTest(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username="panitia_test",
+            password="password123",
+            role="committee"
+        )
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Audit Trail",
+            status="voting"
+        )
+        self.candidate = CandidateProfile.objects.create(
+            election_session=self.session,
+            nomor_urut=1,
+            nama_lengkap="Kandidat Pilihan Utama"
+        )
+        self.token = VoteToken.objects.create(
+            election_session=self.session,
+            code="AUDIT999",
+            is_distributed=True,
+            distributed_at=timezone.now(),
+            is_used=False
+        )
+
+    def test_anonymous_vote_stores_token_relation_correctly(self):
+        # Simulate booth vote
+        session = self.client.session
+        session['voting_token'] = "AUDIT999"
+        session.save()
+
+        self.client.login(username="panitia_test", password="password123")
+        response = self.client.post("/booth/vote/", {
+            "candidate_id": self.candidate.id
+        })
+        self.assertEqual(response.status_code, 200) # Success template
+
+        # Check in DB
+        vote = AnonymousVote.objects.get(election_session=self.session)
+        self.assertEqual(vote.vote_token, self.token)
+        self.assertEqual(vote.candidate, self.candidate)
+        
+        # Verify token is invalidated
+        self.token.refresh_from_db()
+        self.assertTrue(self.token.is_used)
+
+    def test_audit_trail_rendered_on_results_when_published(self):
+        # Create vote and publish session
+        AnonymousVote.objects.create(
+            election_session=self.session,
+            candidate=self.candidate,
+            vote_token=self.token
+        )
+        self.session.status = "published"
+        self.session.save()
+
+        # View results page
+        response = self.client.get("/results/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "AUDIT999")
+        self.assertContains(response, "Kandidat Pilihan Utama")
+
+        # View dashboard results tab
+        self.client.login(username="panitia_test", password="password123")
+        response = self.client.get("/committee/?tab=results")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "AUDIT999")
+        self.assertContains(response, "Kandidat Pilihan Utama")
+
+    def test_expired_tokens_count_correctly(self):
+        # Create an expired token (timed out)
+        VoteToken.objects.create(
+            election_session=self.session,
+            code="TIMEOUT888",
+            is_distributed=True,
+            distributed_at=timezone.now() - timedelta(minutes=5),
+            is_used=False
+        )
+        self.session.token_expiry_minutes = 2
+        self.session.save()
+
+        self.session.status = "published"
+        self.session.save()
+
+        response = self.client.get("/results/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['expired_tokens_count'], 2)
+
+
+
+

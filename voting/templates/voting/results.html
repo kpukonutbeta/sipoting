@@ -52,10 +52,10 @@
         <h2 style="font-size: 1.5rem; font-weight: 700; margin-top: 1rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; letter-spacing: -0.01em;">
             🛡️ Validasi Integritas Data TPS (Jujur & Adil)
         </h2>
-        <div class="grid-cols-3" style="margin-bottom: 2.5rem; gap: 1.5rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 2.5rem;">
             <!-- Card 1 -->
             <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
-                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">DPT Masuk TPS (Hadir/Token/Memilih)</div>
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">DPT Registrasi di TPS</div>
                 <div id="stat-tps-voters" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ tps_registered_voters }}</div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Total pemilih yang terverifikasi kehadiran fisik</div>
             </div>
@@ -65,7 +65,13 @@
                 <div id="stat-used-tokens" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ used_tokens_count }}</div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Jumlah token fisik unik yang telah dicoblos</div>
             </div>
-            <!-- Card 3 -->
+            <!-- Card 3 (Expired Tokens) -->
+            <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Token Kadaluarsa</div>
+                <div id="stat-expired-tokens" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ expired_tokens_count }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Jumlah token diserahkan yang tidak digunakan/expired</div>
+            </div>
+            <!-- Card 4 -->
             <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
                 <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Total Suara Masuk</div>
                 <div id="stat-total-votes" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ total_votes_count }}</div>
@@ -82,7 +88,7 @@
                 </span>
             </h3>
             
-            <div class="grid-cols-3" style="gap: 1.5rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem;">
                 <div>
                     <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; display: flex; justify-content: space-between; font-weight: 500;">
                         <span>Registrasi Kehadiran TPS:</span>
@@ -110,6 +116,15 @@
                         <div id="progress-vote-bar" style="background: linear-gradient(90deg, #10b981, #34d399); height: 100%; width: {% widthratio used_tokens_count total_dpt 100 %}%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 9999px;"></div>
                     </div>
                 </div>
+                <div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; display: flex; justify-content: space-between; font-weight: 500;">
+                        <span>Token Kadaluarsa:</span>
+                        <strong id="progress-expired-text" style="color: var(--text-primary);">{% widthratio expired_tokens_count total_dpt 100 %}% ({{ expired_tokens_count }}/{{ total_dpt }})</strong>
+                    </div>
+                    <div style="background: rgba(255, 255, 255, 0.05); height: 8px; border-radius: 9999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.02);">
+                        <div id="progress-expired-bar" style="background: linear-gradient(90deg, #ef4444, #f87171); height: 100%; width: {% widthratio expired_tokens_count total_dpt 100 %}%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 9999px;"></div>
+                    </div>
+                </div>
             </div>
         </div>
     </div> <!-- end integrity-stats-content -->
@@ -126,26 +141,26 @@
             <div>
                 <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">Ringkasan Suara</h2>
                 
-                <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: 0.75rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                    <span style="color: var(--text-secondary); font-weight: 500;">Total Suara Masuk Valid:</span>
-                    <strong style="font-size: 1.75rem; font-weight: 800; color: var(--color-primary);">{{ total_valid_votes }} Suara</strong>
+                <div style="background: {% if winner %}{{ winner.light_bg }}{% else %}linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.05)){% endif %}; border: 1px solid {% if winner %}{{ winner.border }}{% else %}rgba(99, 102, 241, 0.25){% endif %}; padding: 1.25rem; border-radius: 0.75rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
+                    <span style="color: #1e293b; font-weight: 700;">Total Suara Masuk Valid:</span>
+                    <strong style="font-size: 1.75rem; font-weight: 800; color: {% if winner %}{{ winner.color }}{% else %}#4f46e5{% endif %}; text-shadow: 0 0 8px {% if winner %}{{ winner.border }}{% else %}rgba(79, 70, 229, 0.15){% endif %};">{{ total_valid_votes }} Suara</strong>
                 </div>
 
                 {% if winner %}
-                    <div style="border: 1px solid rgba(16, 185, 129, 0.2); background: rgba(16, 185, 129, 0.05); padding: 1.25rem; border-radius: 0.75rem; display: flex; align-items: center; gap: 1.25rem;">
+                    <div style="border: 1px solid {{ winner.border }}; background: {{ winner.light_bg }}; padding: 1.25rem; border-radius: 0.75rem; display: flex; align-items: center; gap: 1.25rem; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
                         <!-- Winner Photo -->
-                        <div class="candidate-img-container" style="width: 70px; height: 70px; margin-bottom: 0; min-width: 70px; border-radius: 50%; overflow: hidden; border: 2px solid var(--color-success); display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.05);">
+                        <div class="candidate-img-container" style="width: 70px; height: 70px; margin-bottom: 0; min-width: 70px; border-radius: 50%; overflow: hidden; border: 2px solid {{ winner.color }}; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.05);">
                             {% if winner.photo %}
                                 <img src="{{ winner.photo.url }}" alt="Foto Pemenang" style="width: 100%; height: 100%; object-fit: cover;">
                             {% else %}
-                                <div style="font-size: 1.2rem;">👤</div>
+                                <div style="font-size: 1.2rem; color: {{ winner.color }};">👤</div>
                             {% endif %}
                         </div>
                         <div>
-                            <div style="font-size: 0.85rem; color: var(--color-success); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">🏆 Pemenang Pemilu</div>
-                            <h3 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 0.25rem; margin-top: 0;">No. {{ winner.nomor_urut }} - {{ winner.nama_lengkap }}</h3>
+                            <div style="font-size: 0.85rem; color: {{ winner.color }}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">🏆 Pemenang Pemilu</div>
+                            <h3 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 0.25rem; margin-top: 0; color: #1e293b;">No. {{ winner.nomor_urut }} - {{ winner.nama_lengkap }}</h3>
                             <p style="font-size: 0.9rem; color: var(--text-secondary); margin: 0;">
-                                Memperoleh suara terbanyak dengan total **{{ winner.vote_count }} suara**.
+                                Memperoleh suara terbanyak dengan total <strong>{{ winner.vote_count }} suara</strong>.
                             </p>
                         </div>
                     </div>
@@ -207,7 +222,7 @@
     {% endif %}
     <div id="bar-chart-race-container" style="position: relative; width: 100%; height: {% widthratio candidates.count 1 85 %}px; margin-top: 1.5rem; margin-bottom: 2.5rem;">
         {% for candidate in candidates %}
-            <div class="race-bar card" data-candidate-id="{{ candidate.id }}" style="position: absolute; left: 0; right: 0; height: 75px; top: {% widthratio forloop.counter0 1 85 %}px; transition: top 0.5s cubic-bezier(0.4, 0, 0.2, 1); display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1.25rem; --cand-color: {% cycle '#6366f1' '#10b981' '#f59e0b' '#f43f5e' '#3b82f6' %}; --cand-gradient: {% cycle 'linear-gradient(90deg, #6366f1, #a5b4fc)' 'linear-gradient(90deg, #10b981, #6ee7b7)' 'linear-gradient(90deg, #f59e0b, #fde047)' 'linear-gradient(90deg, #f43f5e, #fda4af)' 'linear-gradient(90deg, #3b82f6, #93c5fd)' %}; border-color: rgba(99, 102, 241, 0.15);">
+            <div class="race-bar card" data-candidate-id="{{ candidate.id }}" style="position: absolute; left: 0; right: 0; height: 75px; top: {% widthratio forloop.counter0 1 85 %}px; transition: top 1.2s cubic-bezier(0.25, 1, 0.5, 1); display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1.25rem; --cand-color: {{ candidate.color }}; --cand-gradient: {{ candidate.gradient }}; border-color: {{ candidate.border }};">
                 <!-- Candidate Number Badge -->
                 <div class="candidate-number" style="width: 2.25rem; height: 2.25rem; font-size: 1.05rem; font-weight: 800; border-radius: 50%; display: flex; align-items: center; justify-content: center; min-width: 2.25rem; margin: 0; background-color: var(--cand-color); color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
                     {{ candidate.nomor_urut }}
@@ -238,6 +253,56 @@
         {% endfor %}
     </div>
     </div> <!-- end results-published-content -->
+
+    <!-- Audit Log / Proof of Vote (Audit Trail) -->
+    <div id="audit-section" class="card" style="margin-top: 3rem; background: rgba(30, 41, 59, 0.2); border-color: rgba(99, 102, 241, 0.15); display: none; order: 10;">
+        <h3 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.5rem; text-align: center; letter-spacing: -0.01em;">🛡️ Pembuktian & Audit Hasil Suara</h3>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; text-align: center; margin-bottom: 2rem;">
+            Daftar lengkap pasangan Token dan Kandidat yang dipilih, diurutkan berdasarkan urutan waktu pencoblosan (audit log transparan).
+        </p>
+        
+        <div class="grid-cols-2" style="gap: 1.5rem;">
+            {% for vote in votes %}
+                {% if vote.vote_token %}
+                    <div class="card" style="display: flex; flex-direction: row; gap: 1rem; align-items: center; background: rgba(15, 23, 42, 0.4); border-color: rgba(99, 102, 241, 0.2); padding: 1rem; border-radius: 0.75rem;">
+                        <!-- Token Card representation (Left) -->
+                        <div style="flex: 1; text-align: center; background: #fff; color: #000; border-radius: 0.5rem; padding: 0.75rem; border: 1px dashed #000; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                            <div style="font-size: 0.55rem; font-weight: 700; color: #666; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">KARTU TOKEN SUARA</div>
+                            <div style="background: white; padding: 0.25rem; border-radius: 0.25rem;">
+                                <canvas class="qr-code-audit" data-code="{{ vote.vote_token.code }}" style="width: 70px; height: 70px; display: block;"></canvas>
+                            </div>
+                            <div style="font-family: monospace; font-size: 0.95rem; font-weight: 900; color: #6366f1; letter-spacing: 0.05em; margin-top: 0.35rem;">{{ vote.vote_token.code }}</div>
+                        </div>
+                        
+                        <!-- Arrow separator -->
+                        <div style="font-size: 1.5rem; color: #6366f1; font-weight: 700;">➡️</div>
+                        
+                        <!-- Candidate (Right) -->
+                        <div style="flex: 1; display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+                            <div style="width: 50px; height: 50px; min-width: 50px; border-radius: 50%; overflow: hidden; border: 2px solid #6366f1; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.05);">
+                                {% if vote.candidate.photo %}
+                                    <img src="{{ vote.candidate.photo.url }}" style="width: 100%; height: 100%; object-fit: cover;" />
+                                {% else %}
+                                    <div style="font-size: 1.2rem;">👤</div>
+                                {% endif %}
+                            </div>
+                            <div style="min-width: 0;">
+                                <div style="font-size: 0.75rem; color: #10b981; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.15rem;">PILIHAN: NO. {{ vote.candidate.nomor_urut }}</div>
+                                <div style="font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff;">{{ vote.candidate.nama_lengkap }}</div>
+                                <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.25rem;">Waktu: {{ vote.created_at|date:"H:i:s" }}</div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+            {% empty %}
+                <div style="grid-column: span 2; text-align: center; color: var(--text-muted); padding: 3rem 1.5rem; border: 1px dashed rgba(255, 255, 255, 0.1); border-radius: 0.75rem; background: rgba(15, 23, 42, 0.2);">
+                    <div style="font-size: 2.5rem; margin-bottom: 0.75rem; opacity: 0.7;">🗳️</div>
+                    <div style="font-weight: 600; color: var(--text-primary); font-size: 1rem;">Belum ada suara masuk.</div>
+                    <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">Daftar pembuktian suara akan muncul setelah pemilih menggunakan token mereka di bilik suara.</div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
     {% endif %}
 
 </div>
@@ -279,8 +344,9 @@
     }
 </style>
 
-<!-- Import Chart.js -->
+<!-- Import Chart.js & QRious -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
 
 <script>
     // 1. Web Audio API Sound Synthesizer
@@ -452,6 +518,7 @@
 
                     const statTpsVoters = document.getElementById('stat-tps-voters');
                     const statUsedTokens = document.getElementById('stat-used-tokens');
+                    const statExpiredTokens = document.getElementById('stat-expired-tokens');
                     const statTotalVotes = document.getElementById('stat-total-votes');
                     
                     const progressRegText = document.getElementById('progress-reg-text');
@@ -460,11 +527,14 @@
                     const progressTokenBar = document.getElementById('progress-token-bar');
                     const progressVoteText = document.getElementById('progress-vote-text');
                     const progressVoteBar = document.getElementById('progress-vote-bar');
+                    const progressExpiredText = document.getElementById('progress-expired-text');
+                    const progressExpiredBar = document.getElementById('progress-expired-bar');
 
                     const color = data.integrity_ok ? '#10b981' : '#ff4a5a';
                     
                     animateValueChange(statTpsVoters, data.tps_registered_voters, color);
                     animateValueChange(statUsedTokens, data.used_tokens_count, color);
+                    animateValueChange(statExpiredTokens, data.expired_tokens_count, color);
                     animateValueChange(statTotalVotes, data.total_votes_count, color);
                     
                     const totalDPT = data.total_dpt || 1;
@@ -474,6 +544,7 @@
                     const tokenPct = Math.round((tokenCount / totalDPT) * 100);
                     
                     const votePct = Math.round((data.used_tokens_count / totalDPT) * 100);
+                    const expiredPct = Math.round((data.expired_tokens_count / totalDPT) * 100);
 
                     // Update Text & Bars safely
                     if (progressRegText) progressRegText.innerText = `${presencePct}% (${data.tps_registered_voters}/${data.total_dpt})`;
@@ -484,6 +555,9 @@
 
                     if (progressVoteText) progressVoteText.innerText = `${votePct}% (${data.used_tokens_count}/${data.total_dpt})`;
                     if (progressVoteBar) progressVoteBar.style.width = `${votePct}%`;
+
+                    if (progressExpiredText) progressExpiredText.innerText = `${expiredPct}% (${data.expired_tokens_count}/${data.total_dpt})`;
+                    if (progressExpiredBar) progressExpiredBar.style.width = `${expiredPct}%`;
                 }
             })
             .catch(err => console.error("Error fetching stats:", err));
@@ -514,6 +588,11 @@
         if (sessionStorage.getItem(sessionKey) === 'true') {
             if (publishedContent) publishedContent.style.display = 'block';
             if (summaryCard) summaryCard.style.display = 'block';
+            const auditSection = document.getElementById('audit-section');
+            if (auditSection) {
+                auditSection.style.display = 'block';
+            }
+            generateAuditQRCodes();
             renderFinalBars();
             initChart(candidatesData.map(c => c.finalVotes), 1200); // beautiful slow loading animation
             return;
@@ -645,10 +724,11 @@
         // Dynamically scale speed so the animation takes between 3 to 6 seconds
         const stepInterval = Math.max(80, Math.min(400, 4500 / (totalVotes || 1)));
 
-        const reconstructionTimer = setInterval(() => {
+        // Store the previous order of candidate IDs to detect rank changes
+        let lastSortedIds = [];
+
+        function tick() {
             if (currentVoteIndex >= totalVotes) {
-                clearInterval(reconstructionTimer);
-                
                 // Complete: save to sessionStorage
                 sessionStorage.setItem(sessionKey, 'true');
                 
@@ -657,6 +737,14 @@
                     summaryCard.style.display = 'block';
                     summaryCard.classList.add('slide-up-fade');
                 }
+                
+                // Show the audit card/section too!
+                const auditSection = document.getElementById('audit-section');
+                if (auditSection) {
+                    auditSection.style.display = 'block';
+                    auditSection.classList.add('slide-up-fade');
+                }
+                generateAuditQRCodes();
                 
                 // Initialize the pie chart ONLY after reconstruction is complete, triggering its loading animation
                 setTimeout(() => {
@@ -679,7 +767,6 @@
 
             // Recalculate intermediate totals
             const currentTotalValid = candidatesData.reduce((a, b) => a + b.currentVotes, 0);
-            const maxCurrentVotes = Math.max(...candidatesData.map(c => c.currentVotes), 1);
 
             // Update DOM candidate cards (fill widths and labels)
             candidatesData.forEach(c => {
@@ -701,6 +788,21 @@
                 return a.nomorUrut - b.nomorUrut;
             });
 
+            // Check if the order changed
+            const currentSortedIds = sorted.map(c => c.id);
+            let rankChanged = false;
+            
+            // Only check if we already have a previous order
+            if (lastSortedIds.length > 0) {
+                for (let i = 0; i < currentSortedIds.length; i++) {
+                    if (currentSortedIds[i] !== lastSortedIds[i]) {
+                        rankChanged = true;
+                        break;
+                    }
+                }
+            }
+            lastSortedIds = currentSortedIds;
+
             sorted.forEach((bar, index) => {
                 const element = document.querySelector(`.race-bar[data-candidate-id="${bar.id}"]`);
                 if (element) {
@@ -709,7 +811,42 @@
             });
 
             currentVoteIndex += 1;
-        }, stepInterval);
+
+            // Determine next tick delay:
+            // If the rank changed, pause for 1500ms so the transition completes smoothly.
+            // Otherwise, continue with the standard stepInterval.
+            const nextDelay = rankChanged ? 1500 : stepInterval;
+
+            if (rankChanged) {
+                // Ascending chime to celebrate rank shift!
+                audio.beep(987.77, 0.15, 'sine', 0.08); // B5 note
+                setTimeout(() => {
+                    audio.beep(1318.51, 0.25, 'sine', 0.08); // E6 note
+                }, 80);
+            }
+
+            setTimeout(tick, nextDelay);
+        }
+
+        // Start animation loop
+        setTimeout(tick, stepInterval);
+    }
+
+    function generateAuditQRCodes() {
+        document.querySelectorAll('.qr-code-audit').forEach(canvas => {
+            try {
+                new QRious({
+                    element: canvas,
+                    value: canvas.getAttribute('data-code'),
+                    size: 70,
+                    background: '#ffffff',
+                    foreground: '#000000',
+                    level: 'L'
+                });
+            } catch (e) {
+                console.error("Failed to draw audit QR:", e);
+            }
+        });
     }
 </script>
 {% endblock %}

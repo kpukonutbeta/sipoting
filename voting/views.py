@@ -240,6 +240,8 @@ def committee_dashboard(request):
         active_tab = 'voters'
     if active_tab == 'token_pool' and (not session or session.status not in ['preparation', 'voting']):
         active_tab = 'voters'
+    if active_tab == 'results' and (not session or session.status not in ['published', 'closed']):
+        active_tab = 'voters'
     
     if not session:
         # Render page without active session
@@ -291,13 +293,44 @@ def committee_dashboard(request):
     used_tokens_count = VoteToken.objects.filter(election_session=session, is_used=True).count()
     total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
     
-    integrity_ok = (tps_registered_voters == used_tokens_count == total_votes_count)
+    if session.status in ['published', 'closed']:
+        expired_tokens_count = VoteToken.objects.filter(
+            election_session=session,
+            is_distributed=True,
+            is_used=False
+        ).count()
+    else:
+        expiry_limit = timedelta(minutes=session.token_expiry_minutes)
+        cutoff = timezone.now() - expiry_limit
+        expired_tokens_count = VoteToken.objects.filter(
+            election_session=session,
+            is_distributed=True,
+            is_used=False,
+            distributed_at__lt=cutoff
+        ).count()
+
+    integrity_ok = (used_tokens_count == total_votes_count)
     
     voters_status_counts = VoterProfile.objects.filter(election_session=session).values('status_pemilih').annotate(count=Count('status_pemilih'))
     status_summary = {item['status_pemilih']: item['count'] for item in voters_status_counts}
 
     # 4. Results & Publish
     candidates = CandidateProfile.objects.filter(election_session=session).annotate(vote_count=Count('votes'))
+    
+    color_palette = [
+        {'color': '#6366f1', 'gradient': 'linear-gradient(90deg, #6366f1, #a5b4fc)', 'light_bg': 'linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.05))', 'border': 'rgba(99, 102, 241, 0.25)'},
+        {'color': '#10b981', 'gradient': 'linear-gradient(90deg, #10b981, #6ee7b7)', 'light_bg': 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(52, 211, 153, 0.05))', 'border': 'rgba(16, 185, 129, 0.25)'},
+        {'color': '#f59e0b', 'gradient': 'linear-gradient(90deg, #f59e0b, #fde047)', 'light_bg': 'linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(251, 191, 36, 0.05))', 'border': 'rgba(245, 158, 11, 0.25)'},
+        {'color': '#f43f5e', 'gradient': 'linear-gradient(90deg, #f43f5e, #fda4af)', 'light_bg': 'linear-gradient(135deg, rgba(244, 63, 94, 0.15), rgba(253, 164, 175, 0.05))', 'border': 'rgba(244, 63, 94, 0.25)'},
+        {'color': '#3b82f6', 'gradient': 'linear-gradient(90deg, #3b82f6, #93c5fd)', 'light_bg': 'linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(147, 197, 253, 0.05))', 'border': 'rgba(59, 130, 246, 0.25)'},
+    ]
+    for idx, candidate in enumerate(candidates):
+        palette = color_palette[idx % len(color_palette)]
+        candidate.color = palette['color']
+        candidate.gradient = palette['gradient']
+        candidate.light_bg = palette['light_bg']
+        candidate.border = palette['border']
+
     total_valid_votes = sum(c.vote_count for c in candidates)
     
     winner = None
@@ -309,6 +342,10 @@ def committee_dashboard(request):
 
     # 5. Token Pool List for Monitoring
     token_pool = VoteToken.objects.filter(election_session=session)
+    
+    votes = None
+    if session.status in ['published', 'closed']:
+        votes = AnonymousVote.objects.filter(election_session=session).order_by('created_at').select_related('vote_token', 'candidate')
 
     context = {
         'session': session,
@@ -318,6 +355,7 @@ def committee_dashboard(request):
         'present_voters': present_voters,
         'tps_registered_voters': tps_registered_voters,
         'used_tokens_count': used_tokens_count,
+        'expired_tokens_count': expired_tokens_count,
         'total_votes_count': total_votes_count,
         'integrity_ok': integrity_ok,
         'status_summary': status_summary,
@@ -325,6 +363,7 @@ def committee_dashboard(request):
         'total_valid_votes': total_valid_votes,
         'winner': winner,
         'token_pool': token_pool,
+        'votes': votes,
     }
     return render(request, 'voting/committee_dashboard.html', context)
 
@@ -336,39 +375,80 @@ def committee_dashboard(request):
 def committee_verify_presence(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     session = voter.election_session
-    if voter.status_pemilih != 'registered':
-        messages.warning(request, f"Status pemilih ini sudah {voter.get_status_pemilih_display()}.")
-        if session.status == 'voting':
-            return redirect('/committee/?tab=presence')
-        else:
+    is_test = request.GET.get('test') == 'true'
+    is_re_register = request.GET.get('re_register') == 'true'
+
+    if is_re_register and voter.status_pemilih == 'voted':
+        messages.error(request, "Tidak dapat meregistrasi ulang wajah pemilih yang sudah selesai memilih.")
+        return redirect('/committee/?tab=voters')
+
+    if not is_test and not is_re_register:
+        if voter.status_pemilih != 'registered':
+            messages.warning(request, f"Status pemilih ini sudah {voter.get_status_pemilih_display()}.")
+            if session.status == 'voting':
+                return redirect('/committee/?tab=presence')
+            else:
+                return redirect('/committee/?tab=voters')
+    else:
+        if not is_re_register and not voter.voter.face_descriptor:
+            messages.error(request, "Pemilih belum memiliki data wajah terdaftar untuk diuji.")
             return redirect('/committee/?tab=voters')
 
     if request.method == 'POST':
-        face_descriptor = request.POST.get('face_descriptor')
-        if face_descriptor:
-            voter.voter.face_descriptor = face_descriptor
-            voter.voter.save()
-            if session.status == 'voting':
-                voter.status_pemilih = 'present'
-                messages.success(request, f"Verifikasi wajah berhasil! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
+        verification_type = request.POST.get('verification_type')
+        
+        if verification_type == 'face':
+            if voter.voter.face_descriptor:
+                if session.status == 'voting':
+                    voter.status_pemilih = 'present'
+                    messages.success(request, f"Verifikasi wajah berhasil! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
+                    voter.save()
+                else:
+                    messages.warning(request, "Verifikasi wajah hanya dapat dilakukan pada tahap pemungutan suara.")
             else:
-                voter.status_pemilih = 'registered'
-                messages.success(request, f"Registrasi wajah berhasil untuk pemilih {voter.voter.nama_lengkap}.")
-        else:
+                messages.error(request, "Pemilih belum memiliki data wajah terdaftar.")
+                
+        elif verification_type == 'register':
+            face_descriptor = request.POST.get('face_descriptor')
+            if face_descriptor:
+                voter.voter.face_descriptor = face_descriptor
+                voter.voter.save()
+                if session.status == 'voting':
+                    voter.status_pemilih = 'present'
+                    messages.success(request, f"Registrasi wajah berhasil! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
+                else:
+                    voter.status_pemilih = 'registered'
+                    messages.success(request, f"Registrasi wajah berhasil untuk pemilih {voter.voter.nama_lengkap}.")
+                voter.save()
+            else:
+                messages.error(request, "Data biometrik wajah tidak valid.")
+                
+        elif verification_type == 'bypass':
             if session.status == 'voting':
                 voter.status_pemilih = 'present'
                 messages.success(request, f"Kehadiran berhasil dikonfirmasi (Bypass Manual)! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
             else:
                 voter.status_pemilih = 'registered'
                 messages.success(request, f"Kehadiran manual terkonfirmasi untuk {voter.voter.nama_lengkap}.")
-        voter.save()
+            voter.save()
+            
+        else:
+            messages.error(request, "Metode verifikasi tidak valid atau dibatalkan.")
+            if session.status == 'voting':
+                return redirect('/committee/?tab=presence')
+            else:
+                return redirect('/committee/?tab=voters')
         
         if session.status == 'voting':
             return redirect('/committee/?tab=presence')
         else:
             return redirect('/committee/?tab=voters')
 
-    return render(request, 'voting/committee_verify_presence.html', {'voter': voter})
+    return render(request, 'voting/committee_verify_presence.html', {
+        'voter': voter,
+        'is_test': is_test,
+        'is_re_register': is_re_register
+    })
 
 
 @login_required
@@ -405,6 +485,7 @@ def distribute_token(request, voter_id):
         
         with transaction.atomic():
             token.is_distributed = True
+            token.distributed_at = timezone.now()
             token.save()
             
             voter.status_pemilih = 'token_given'
@@ -581,10 +662,11 @@ def booth_vote(request):
             messages.error(request, "Token sudah digunakan atau tidak valid.")
             return redirect('voting_booth')
 
-        # 1. Anonymously record the vote (Linked to the election session)
+        # 1. Anonymously record the vote (Linked to the election session and the token used)
         AnonymousVote.objects.create(
             election_session=token.election_session,
-            candidate=candidate
+            candidate=candidate,
+            vote_token=token
         )
         
         # 2. Invalidate the token
@@ -605,9 +687,28 @@ def results_view(request):
         messages.warning(request, "Tidak ada pemilu aktif saat ini.")
         return redirect('home')
 
+    if session.status not in ['published', 'closed']:
+        messages.error(request, "Hasil pemungutan suara belum dipublikasikan oleh Panitia.")
+        return redirect('home')
+
     user_is_com = request.user.is_authenticated and (request.user.role in ['committee', 'admin'] or request.user.is_superuser)
 
     candidates = CandidateProfile.objects.filter(election_session=session).annotate(vote_count=Count('votes'))
+    
+    color_palette = [
+        {'color': '#6366f1', 'gradient': 'linear-gradient(90deg, #6366f1, #a5b4fc)', 'light_bg': 'linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.05))', 'border': 'rgba(99, 102, 241, 0.25)'},
+        {'color': '#10b981', 'gradient': 'linear-gradient(90deg, #10b981, #6ee7b7)', 'light_bg': 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(52, 211, 153, 0.05))', 'border': 'rgba(16, 185, 129, 0.25)'},
+        {'color': '#f59e0b', 'gradient': 'linear-gradient(90deg, #f59e0b, #fde047)', 'light_bg': 'linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(251, 191, 36, 0.05))', 'border': 'rgba(245, 158, 11, 0.25)'},
+        {'color': '#f43f5e', 'gradient': 'linear-gradient(90deg, #f43f5e, #fda4af)', 'light_bg': 'linear-gradient(135deg, rgba(244, 63, 94, 0.15), rgba(253, 164, 175, 0.05))', 'border': 'rgba(244, 63, 94, 0.25)'},
+        {'color': '#3b82f6', 'gradient': 'linear-gradient(90deg, #3b82f6, #93c5fd)', 'light_bg': 'linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(147, 197, 253, 0.05))', 'border': 'rgba(59, 130, 246, 0.25)'},
+    ]
+    for idx, candidate in enumerate(candidates):
+        palette = color_palette[idx % len(color_palette)]
+        candidate.color = palette['color']
+        candidate.gradient = palette['gradient']
+        candidate.light_bg = palette['light_bg']
+        candidate.border = palette['border']
+
     total_valid_votes = sum(c.vote_count for c in candidates)
     
     winner = None
@@ -630,8 +731,26 @@ def results_view(request):
     total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
     
     tps_registered_voters = max(status_present + status_token_given + status_voted, distributed_tokens_count, used_tokens_count)
-    integrity_ok = (tps_registered_voters == used_tokens_count == total_votes_count)
+    
+    if session.status in ['published', 'closed']:
+        expired_tokens_count = VoteToken.objects.filter(
+            election_session=session,
+            is_distributed=True,
+            is_used=False
+        ).count()
+    else:
+        expiry_limit = timedelta(minutes=session.token_expiry_minutes)
+        cutoff = timezone.now() - expiry_limit
+        expired_tokens_count = VoteToken.objects.filter(
+            election_session=session,
+            is_distributed=True,
+            is_used=False,
+            distributed_at__lt=cutoff
+        ).count()
+
+    integrity_ok = (used_tokens_count == total_votes_count)
     votes_sequence = list(AnonymousVote.objects.filter(election_session=session).order_by('created_at').values_list('candidate_id', flat=True))
+    votes = AnonymousVote.objects.filter(election_session=session).order_by('created_at').select_related('vote_token', 'candidate')
 
     context = {
         'config': session,
@@ -648,9 +767,11 @@ def results_view(request):
         'tps_registered_voters': tps_registered_voters,
         'distributed_tokens_count': distributed_tokens_count,
         'used_tokens_count': used_tokens_count,
+        'expired_tokens_count': expired_tokens_count,
         'total_votes_count': total_votes_count,
         'integrity_ok': integrity_ok,
         'votes_sequence': votes_sequence,
+        'votes': votes,
         'animation_token': REPLAY_TRIGGER_TOKENS.get(session.id, "0"),
     }
     return render(request, 'voting/results.html', context)
@@ -755,6 +876,12 @@ def api_integrity_stats(request):
             'message': 'No active session'
         }, status=404)
 
+    if session.status not in ['published', 'closed']:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'Hasil pemilu belum dipublikasikan.'
+        }, status=403)
+
     total_dpt = VoterProfile.objects.filter(election_session=session).count()
     status_present = VoterProfile.objects.filter(election_session=session, status_pemilih='present').count()
     status_token_given = VoterProfile.objects.filter(election_session=session, status_pemilih='token_given').count()
@@ -764,8 +891,24 @@ def api_integrity_stats(request):
     used_tokens_count = VoteToken.objects.filter(election_session=session, is_used=True).count()
     total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
     
+    if session.status in ['published', 'closed']:
+        expired_tokens_count = VoteToken.objects.filter(
+            election_session=session,
+            is_distributed=True,
+            is_used=False
+        ).count()
+    else:
+        expiry_limit = timedelta(minutes=session.token_expiry_minutes)
+        cutoff = timezone.now() - expiry_limit
+        expired_tokens_count = VoteToken.objects.filter(
+            election_session=session,
+            is_distributed=True,
+            is_used=False,
+            distributed_at__lt=cutoff
+        ).count()
+
     tps_registered_voters = max(status_present + status_token_given + status_voted, distributed_tokens_count, used_tokens_count)
-    integrity_ok = (tps_registered_voters == used_tokens_count == total_votes_count)
+    integrity_ok = (used_tokens_count == total_votes_count)
     votes_sequence = list(AnonymousVote.objects.filter(election_session=session).order_by('created_at').values_list('candidate_id', flat=True))
     
     return JsonResponse({
@@ -779,6 +922,7 @@ def api_integrity_stats(request):
         'tps_registered_voters': tps_registered_voters,
         'distributed_tokens_count': distributed_tokens_count,
         'used_tokens_count': used_tokens_count,
+        'expired_tokens_count': expired_tokens_count,
         'total_votes_count': total_votes_count,
         'integrity_ok': integrity_ok,
         'votes_sequence': votes_sequence,
@@ -806,6 +950,7 @@ def api_present_voters(request):
         voters_data.append({
             'id': v.id,
             'nama_lengkap': v.voter.nama_lengkap,
+            'jenis_kelamin': v.voter.get_jenis_kelamin_display() if v.voter.jenis_kelamin else "-",
             'deskripsi': v.deskripsi or "-",
             'nomor_identitas': v.voter.nomor_identitas,
         })

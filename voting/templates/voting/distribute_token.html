@@ -302,6 +302,7 @@
                 document.getElementById('scanner-wrapper').classList.remove('scanning');
                 document.getElementById('scan-text').innerText = 'Scan QR Code Token';
                 document.getElementById('scan-icon').innerText = '📷';
+                localStorage.setItem('distribute_camera_enabled', 'false');
             }).catch(err => {
                 console.error("Gagal menghentikan scanner:", err);
             });
@@ -317,6 +318,8 @@
         wrapper.classList.add('scanning');
         scanText.innerText = 'Tutup Kamera / Gunakan Dropdown';
         scanIcon.innerText = '❌';
+        
+        localStorage.setItem('distribute_camera_enabled', 'true');
         
         if (!html5QrCode) {
             html5QrCode = new Html5Qrcode("qr-reader");
@@ -425,7 +428,11 @@
         const selectElement = document.getElementById('token_id');
         // Check if there are options other than the placeholder
         const hasTokens = selectElement && selectElement.querySelectorAll('option[data-code]').length > 0;
-        if (hasTokens) {
+        
+        // Check if camera should start based on localStorage (default is true if not set)
+        const cameraEnabled = localStorage.getItem('distribute_camera_enabled') !== 'false';
+        
+        if (hasTokens && cameraEnabled) {
             // Slight delay to ensure DOM is fully ready and painted
             setTimeout(startScanner, 300);
         }

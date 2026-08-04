@@ -525,7 +525,7 @@ class VoterProfileAdmin(admin.ModelAdmin):
 
 @admin.register(ElectionSession)
 class ElectionSessionAdmin(admin.ModelAdmin):
-    list_display = ('nama', 'status', 'candidate_reg_start', 'candidate_reg_end', 'voter_reg_start', 'voter_reg_end', 'voting_start', 'voting_end', 'token_expiry_minutes')
+    list_display = ('nama', 'status', 'candidate_reg_start', 'candidate_reg_end', 'voter_reg_start', 'voter_reg_end', 'voting_start', 'voting_end', 'token_expiry_minutes', 'face_match_threshold')
     list_filter = ('status',)
     search_fields = ('nama',)
 

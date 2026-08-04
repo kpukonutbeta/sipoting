@@ -39,6 +39,11 @@ class ElectionSession(models.Model):
     voting_end = models.DateTimeField(null=True, blank=True, verbose_name="Selesai Pemungutan Suara")
     
     token_expiry_minutes = models.PositiveIntegerField(default=20, verbose_name="Masa Berlaku Token (Menit)")
+    face_match_threshold = models.FloatField(
+        default=0.55, 
+        verbose_name="Batas Toleransi Pencocokan Wajah (Threshold)",
+        help_text="Batas Euclidean Distance (rentang 0.1 - 1.0). Nilai lebih kecil berarti lebih ketat (misal 0.45), nilai lebih besar berarti lebih longgar (misal 0.6)."
+    )
 
     def __str__(self):
         return f"{self.nama} ({self.get_status_display()})"

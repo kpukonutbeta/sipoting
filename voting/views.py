@@ -568,7 +568,7 @@ def committee_register_voter(request):
             return redirect('/committee/?tab=presence')
     else:
         form = CommitteeVoterRegisterForm()
-    return render(request, 'voting/committee_register_voter.html', {'form': form})
+    return render(request, 'voting/committee_register_voter.html', {'form': form, 'session': session})
 
 
 @login_required

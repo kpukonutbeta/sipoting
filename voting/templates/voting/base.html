@@ -18,7 +18,9 @@
         </a>
         <div class="nav-links">
             <a href="{% url 'home' %}" class="nav-item">Beranda</a>
-            <a href="{% url 'voting_booth' %}" class="nav-item">Bilik Suara</a>
+            {% if user.is_authenticated and user.role == 'booth_user' %}
+                <a href="{% url 'voting_booth' %}" class="nav-item">Bilik Suara</a>
+            {% endif %}
             <a href="{% url 'results_view' %}" class="nav-item">Hasil Pemilu</a>
             
             {% if user.is_authenticated %}

@@ -84,8 +84,10 @@ def logout_view(request):
 
 
 def redirect_by_role(user):
-    if user.is_superuser or user.role == 'admin' or user.role == 'committee':
+    if user.is_superuser or user.role in ['admin', 'committee', 'registration_officer', 'token_officer']:
         return redirect('committee_dashboard')
+    elif user.role == 'booth_user':
+        return redirect('voting_booth')
     return redirect('home')
 
 
@@ -192,7 +194,7 @@ def trigger_replay(request):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'token_officer'])
 def generate_mass_tokens(request):
     session = ElectionSession.get_active_session()
     if not session or session.status != 'preparation':
@@ -232,16 +234,33 @@ def generate_mass_tokens(request):
 # COMMITTEE DASHBOARD VIEWS
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'registration_officer', 'token_officer'])
 def committee_dashboard(request):
     session = ElectionSession.get_active_session()
     active_tab = request.GET.get('tab', 'voters')
-    if active_tab in ['presence', 'token'] and (not session or session.status != 'voting'):
-        active_tab = 'voters'
-    if active_tab == 'token_pool' and (not session or session.status not in ['preparation', 'voting']):
-        active_tab = 'voters'
-    if active_tab == 'results' and (not session or session.status not in ['published', 'closed']):
-        active_tab = 'voters'
+    
+    # Enforce role-based tabs on backend
+    user = request.user
+    if not (user.is_superuser or user.role in ['admin', 'committee']):
+        if user.role == 'registration_officer':
+            if active_tab not in ['voters', 'presence']:
+                active_tab = 'voters'
+            if active_tab == 'presence' and (not session or session.status != 'voting'):
+                active_tab = 'voters'
+        elif user.role == 'token_officer':
+            if active_tab not in ['token_pool', 'token']:
+                active_tab = 'token' if (session and session.status == 'voting') else 'token_pool'
+            if active_tab == 'token' and (not session or session.status != 'voting'):
+                active_tab = 'token_pool'
+        else:
+            raise PermissionDenied
+    else:
+        if active_tab in ['presence', 'token'] and (not session or session.status != 'voting'):
+            active_tab = 'voters'
+        if active_tab == 'token_pool' and (not session or session.status not in ['preparation', 'voting']):
+            active_tab = 'voters'
+        if active_tab == 'results' and (not session or session.status not in ['published', 'closed']):
+            active_tab = 'voters'
     
     if not session:
         # Render page without active session
@@ -371,7 +390,7 @@ def committee_dashboard(request):
 # COMMITTEE ACTIONS
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'registration_officer'])
 def committee_verify_presence(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     session = voter.election_session
@@ -452,7 +471,7 @@ def committee_verify_presence(request, voter_id):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'registration_officer'])
 def mark_present(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     if voter.status_pemilih == 'registered':
@@ -465,7 +484,7 @@ def mark_present(request, voter_id):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'token_officer'])
 def distribute_token(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     if voter.status_pemilih != 'present':
@@ -553,7 +572,7 @@ def publish_results(request):
 # COMMITTEE REGISTRATION ACTIONS (ADD NEW)
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'registration_officer'])
 def committee_register_voter(request):
     session = ElectionSession.get_active_session()
     if not session or session.status != 'voter_reg':
@@ -593,7 +612,7 @@ def committee_register_candidate(request):
 # DIGITAL VOTING BOOTH (PEMUNGUTAN SUARA)
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['booth_user'])
 def voting_booth(request):
     if request.method == 'GET' and 'reset' in request.GET:
         if 'voting_token' in request.session:
@@ -615,7 +634,7 @@ def voting_booth(request):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['booth_user'])
 def booth_select_candidate(request):
     token_code = request.session.get('voting_token')
     if not token_code:
@@ -642,7 +661,7 @@ def booth_select_candidate(request):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['booth_user'])
 def booth_vote(request):
     if request.method != 'POST':
         return redirect('voting_booth')
@@ -687,14 +706,26 @@ def results_view(request):
         messages.warning(request, "Tidak ada pemilu aktif saat ini.")
         return redirect('home')
 
-    if session.status not in ['published', 'closed']:
+    if session.status not in ['voting', 'published', 'closed']:
         messages.error(request, "Hasil pemungutan suara belum dipublikasikan oleh Panitia.")
         return redirect('home')
 
     user_is_com = request.user.is_authenticated and (request.user.role in ['committee', 'admin'] or request.user.is_superuser)
 
-    candidates = CandidateProfile.objects.filter(election_session=session).annotate(vote_count=Count('votes'))
+    # Base queryset for candidates
+    candidates = CandidateProfile.objects.filter(election_session=session)
     
+    # Hide raw candidate vote counts from visitors during voting stage
+    if session.status in ['published', 'closed'] or user_is_com:
+        candidates = candidates.annotate(vote_count=Count('votes'))
+        votes_sequence = list(AnonymousVote.objects.filter(election_session=session).order_by('created_at').values_list('candidate_id', flat=True))
+        votes = AnonymousVote.objects.filter(election_session=session).order_by('created_at').select_related('vote_token', 'candidate')
+    else:
+        # Avoid leaking counts (annotate with 0)
+        candidates = candidates.annotate(vote_count=Value(0, output_field=IntegerField()))
+        votes_sequence = []
+        votes = AnonymousVote.objects.none()
+
     color_palette = [
         {'color': '#6366f1', 'gradient': 'linear-gradient(90deg, #6366f1, #a5b4fc)', 'light_bg': 'linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.05))', 'border': 'rgba(99, 102, 241, 0.25)'},
         {'color': '#10b981', 'gradient': 'linear-gradient(90deg, #10b981, #6ee7b7)', 'light_bg': 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(52, 211, 153, 0.05))', 'border': 'rgba(16, 185, 129, 0.25)'},
@@ -709,17 +740,21 @@ def results_view(request):
         candidate.light_bg = palette['light_bg']
         candidate.border = palette['border']
 
-    total_valid_votes = sum(c.vote_count for c in candidates)
-    
-    winner = None
-    if total_valid_votes > 0:
-        max_votes = max(c.vote_count for c in candidates)
-        top_candidates = [c for c in candidates if c.vote_count == max_votes]
-        if len(top_candidates) == 1:
-            winner = top_candidates[0]
+    if session.status in ['published', 'closed'] or user_is_com:
+        total_valid_votes = sum(c.vote_count for c in candidates)
+        winner = None
+        if total_valid_votes > 0:
+            max_votes = max(c.vote_count for c in candidates)
+            top_candidates = [c for c in candidates if c.vote_count == max_votes]
+            if len(top_candidates) == 1:
+                winner = top_candidates[0]
+        chart_votes = [c.vote_count for c in candidates]
+    else:
+        total_valid_votes = 0
+        winner = None
+        chart_votes = [0 for _ in candidates]
 
     chart_labels = [f"No. {c.nomor_urut} - {c.nama_lengkap}" for c in candidates]
-    chart_votes = [c.vote_count for c in candidates]
 
     total_dpt = VoterProfile.objects.filter(election_session=session).count()
     status_present = VoterProfile.objects.filter(election_session=session, status_pemilih='present').count()
@@ -749,8 +784,6 @@ def results_view(request):
         ).count()
 
     integrity_ok = (used_tokens_count == total_votes_count)
-    votes_sequence = list(AnonymousVote.objects.filter(election_session=session).order_by('created_at').values_list('candidate_id', flat=True))
-    votes = AnonymousVote.objects.filter(election_session=session).order_by('created_at').select_related('vote_token', 'candidate')
 
     context = {
         'config': session,
@@ -778,7 +811,7 @@ def results_view(request):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'registration_officer'])
 def toggle_exclude_voter(request, voter_id):
     if request.method == 'POST':
         voter = get_object_or_404(VoterProfile, id=voter_id)
@@ -793,7 +826,7 @@ def toggle_exclude_voter(request, voter_id):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'token_officer'])
 def print_all_tokens(request):
     session = ElectionSession.get_active_session()
     if not session:
@@ -864,7 +897,7 @@ def reset_voting_session(request):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'token_officer'])
 def view_single_token(request, token_id):
     token = get_object_or_404(VoteToken, id=token_id)
     back_url = request.GET.get('back', 'token')
@@ -882,10 +915,10 @@ def api_integrity_stats(request):
             'message': 'No active session'
         }, status=404)
 
-    if session.status not in ['published', 'closed']:
+    if session.status not in ['voting', 'published', 'closed']:
         return JsonResponse({
             'status': 'error',
-            'message': 'Hasil pemilu belum dipublikasikan.'
+            'message': 'Pemantauan hasil tidak tersedia pada tahap ini.'
         }, status=403)
 
     total_dpt = VoterProfile.objects.filter(election_session=session).count()
@@ -915,7 +948,11 @@ def api_integrity_stats(request):
 
     tps_registered_voters = max(status_present + status_token_given + status_voted, distributed_tokens_count, used_tokens_count)
     integrity_ok = (used_tokens_count == total_votes_count)
-    votes_sequence = list(AnonymousVote.objects.filter(election_session=session).order_by('created_at').values_list('candidate_id', flat=True))
+    user_is_com = request.user.is_authenticated and (request.user.role in ['committee', 'admin'] or request.user.is_superuser)
+    if session.status in ['published', 'closed'] or user_is_com:
+        votes_sequence = list(AnonymousVote.objects.filter(election_session=session).order_by('created_at').values_list('candidate_id', flat=True))
+    else:
+        votes_sequence = []
     
     return JsonResponse({
         'status': 'success',
@@ -937,7 +974,7 @@ def api_integrity_stats(request):
 
 
 @login_required
-@role_required(['committee', 'admin'])
+@role_required(['committee', 'admin', 'token_officer'])
 def api_present_voters(request):
     session = ElectionSession.get_active_session()
     if not session:

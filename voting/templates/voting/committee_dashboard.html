@@ -42,19 +42,24 @@
             
             <div style="display: flex; gap: 0.75rem;">
                 {% if session.status == 'voter_reg' %}
-                    <a href="{% url 'committee_register_voter' %}" class="btn btn-secondary btn-sm">
-                        ➕ Tambah DPT
-                    </a>
+                    {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'registration_officer' %}
+                        <a href="{% url 'committee_register_voter' %}" class="btn btn-secondary btn-sm">
+                            ➕ Tambah DPT
+                        </a>
+                    {% endif %}
                 {% endif %}
                 {% if session.status == 'candidate_reg' %}
-                    <a href="{% url 'committee_register_candidate' %}" class="btn btn-secondary btn-sm">
-                        ➕ Tambah Kandidat
-                    </a>
+                    {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' %}
+                        <a href="{% url 'committee_register_candidate' %}" class="btn btn-secondary btn-sm">
+                            ➕ Tambah Kandidat
+                        </a>
+                    {% endif %}
                 {% endif %}
             </div>
         </div>
 
         <!-- STAGE CONTROL WORKFLOW PANEL -->
+        {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' %}
         <div class="card" style="margin-bottom: 2rem; border-color: rgba(99, 102, 241, 0.2); background: rgba(99, 102, 241, 0.02); padding: 1.25rem;">
             <h4 style="font-weight: 700; font-size: 1rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
                 🔄 Kendali Tahapan Manual (Alur Pemilu)
@@ -144,20 +149,31 @@
                 {% endif %}
             </div>
         </div>
+        {% endif %}
 
         <!-- Navigation Tabs -->
         <div class="tabs-nav">
-            <a href="?tab=voters" class="tab-link {% if active_tab == 'voters' %}active{% endif %}">👥 Daftar DPT</a>
-            {% if session.status == 'preparation' or session.status == 'voting' %}
-                <a href="?tab=token_pool" class="tab-link {% if active_tab == 'token_pool' %}active{% endif %}">🎟️ Daftar Token</a>
+            {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'registration_officer' %}
+                <a href="?tab=voters" class="tab-link {% if active_tab == 'voters' %}active{% endif %}">👥 Daftar DPT</a>
+            {% endif %}
+            {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'token_officer' %}
+                {% if session.status == 'preparation' or session.status == 'voting' %}
+                    <a href="?tab=token_pool" class="tab-link {% if active_tab == 'token_pool' %}active{% endif %}">🎟️ Daftar Token</a>
+                {% endif %}
             {% endif %}
             {% if session.status == 'voting' %}
-                <a href="?tab=presence" class="tab-link {% if active_tab == 'presence' %}active{% endif %}">🚪 Registrasi Kehadiran</a>
-                <a href="?tab=token" class="tab-link {% if active_tab == 'token' %}active{% endif %}">🎟️ Pembagian Token</a>
+                {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'registration_officer' %}
+                    <a href="?tab=presence" class="tab-link {% if active_tab == 'presence' %}active{% endif %}">🚪 Registrasi Kehadiran</a>
+                {% endif %}
+                {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'token_officer' %}
+                    <a href="?tab=token" class="tab-link {% if active_tab == 'token' %}active{% endif %}">🎟️ Pembagian Token</a>
+                {% endif %}
             {% endif %}
-            <a href="?tab=monitor" class="tab-link {% if active_tab == 'monitor' %}active{% endif %}">⚖️ Monitor & Rekonsiliasi</a>
-            {% if session.status == 'published' or session.status == 'closed' %}
-                <a href="?tab=results" class="tab-link {% if active_tab == 'results' %}active{% endif %}">📊 Hasil & Publikasi</a>
+            {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' %}
+                <a href="?tab=monitor" class="tab-link {% if active_tab == 'monitor' %}active{% endif %}">⚖️ Monitor & Rekonsiliasi</a>
+                {% if session.status == 'published' or session.status == 'closed' %}
+                    <a href="?tab=results" class="tab-link {% if active_tab == 'results' %}active{% endif %}">📊 Hasil & Publikasi</a>
+                {% endif %}
             {% endif %}
         </div>
 
@@ -203,7 +219,7 @@
                                     {% endif %}
                                 </td>
                                 <td style="text-align: center;">
-                                    <input type="checkbox" onchange="toggleExcluded('{{ voter.id }}', this.checked)" {% if voter.is_excluded %}checked{% endif %} style="width: 1.2rem; height: 1.2rem; cursor: pointer;">
+                                    <input type="checkbox" onchange="toggleExcluded('{{ voter.id }}', this.checked)" {% if voter.is_excluded %}checked{% endif %} {% if not user.is_superuser and user.role != 'admin' and user.role != 'committee' and user.role != 'registration_officer' %}disabled{% endif %} style="width: 1.2rem; height: 1.2rem; cursor: pointer;">
                                 </td>
                                 <td style="text-align: right;">
                                     {% if not voter.voter.face_descriptor %}
@@ -244,10 +260,31 @@
         <!-- TAB: DAFTAR TOKEN (token_pool) -->
         {% if active_tab == 'token_pool' %}
         <div class="card">
-            <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem;">Daftar Pool Token Anonim</h3>
-            <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
-                Seluruh token yang digenerate untuk masa pemilihan ini. Anda dapat mencetak lembar barcode token secara individu.
-            </p>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h3 style="font-size: 1.25rem; font-weight: 700; margin: 0;">Daftar Pool Token Anonim</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.25rem;">
+                        Seluruh token yang digenerate untuk masa pemilihan ini. Anda dapat mencetak lembar barcode token secara individu.
+                    </p>
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    {% if session.status == 'preparation' %}
+                        {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'token_officer' %}
+                            <form method="POST" action="{% url 'generate_mass_tokens' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-warning btn-sm" onclick="return confirm('Generate token masal akan menghapus token lama pada sesi ini. Lanjutkan?');">
+                                    🎟️ Generate Massal Token Anonim
+                                </button>
+                            </form>
+                        {% endif %}
+                    {% endif %}
+                    {% if token_pool %}
+                        {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'token_officer' %}
+                            <a href="{% url 'print_all_tokens' %}" class="btn btn-secondary btn-sm" target="_blank">🖨️ Cetak Semua Token</a>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
 
             <div class="table-container" style="max-height: 400px; overflow-y: auto;">
                 <table>

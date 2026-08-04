@@ -51,11 +51,10 @@ def seed():
         print("-> Super Admin 'admin' / 'admin123' berhasil dibuat.")
     else:
         print("-> Super Admin 'admin' sudah ada.")
-
     # 3. Buat Panitia (Committee)
     committee_users = [
-        ('panitia1', 'panitia1@kpu.go.id', 'Budi Santoso'),
-        ('panitia2', 'panitia2@kpu.go.id', 'Siti Rahma')
+        ('panitia1', 'panitia1@kpu.go.id', 'Budi Santoso (Ketua Panitia)'),
+        ('panitia2', 'panitia2@kpu.go.id', 'Siti Rahma (Ketua Panitia)')
     ]
     for username, email, nama in committee_users:
         user, created = User.objects.get_or_create(
@@ -70,11 +69,76 @@ def seed():
         if created:
             user.set_password('panitia123')
             user.save()
-            print(f"-> Panitia '{username}' / 'panitia123' berhasil dibuat.")
+            print(f"-> Ketua Panitia '{username}' / 'panitia123' berhasil dibuat.")
         else:
-            print(f"-> Panitia '{username}' sudah ada.")
+            print(f"-> Ketua Panitia '{username}' sudah ada.")
 
-    # 4. Buat Kandidat (Candidates)
+    # 3b. Buat Petugas Registrasi (Registration Officer)
+    reg_users = [
+        ('registrator1', 'registrator1@kpu.go.id', 'Ahmad Dani (Petugas Registrasi)'),
+        ('registrator2', 'registrator2@kpu.go.id', 'Dewi Sartika (Petugas Registrasi)')
+    ]
+    for username, email, nama in reg_users:
+        user, created = User.objects.get_or_create(
+            username=username,
+            defaults={
+                'email': email,
+                'role': 'registration_officer',
+                'nama_lengkap': nama,
+                'is_staff': True
+            }
+        )
+        if created:
+            user.set_password('panitia123')
+            user.save()
+            print(f"-> Petugas Registrasi '{username}' / 'panitia123' berhasil dibuat.")
+        else:
+            print(f"-> Petugas Registrasi '{username}' sudah ada.")
+
+    # 3c. Buat Petugas Token (Token Officer)
+    token_users = [
+        ('token1', 'token1@kpu.go.id', 'Rian Hidayat (Petugas Token)'),
+        ('token2', 'token2@kpu.go.id', 'Lani Amelia (Petugas Token)')
+    ]
+    for username, email, nama in token_users:
+        user, created = User.objects.get_or_create(
+            username=username,
+            defaults={
+                'email': email,
+                'role': 'token_officer',
+                'nama_lengkap': nama,
+                'is_staff': True
+            }
+        )
+        if created:
+            user.set_password('panitia123')
+            user.save()
+            print(f"-> Petugas Token '{username}' / 'panitia123' berhasil dibuat.")
+        else:
+            print(f"-> Petugas Token '{username}' sudah ada.")
+
+    # 3d. Buat User Bilik (Booth User)
+    booth_users = [
+        ('bilik1', 'bilik1@kpu.go.id', 'Bilik TPS 01 (User Bilik)'),
+        ('bilik2', 'bilik2@kpu.go.id', 'Bilik TPS 02 (User Bilik)')
+    ]
+    for username, email, nama in booth_users:
+        user, created = User.objects.get_or_create(
+            username=username,
+            defaults={
+                'email': email,
+                'role': 'booth_user',
+                'nama_lengkap': nama,
+                'is_staff': True
+            }
+        )
+        if created:
+            user.set_password('panitia123')
+            user.save()
+            print(f"-> User Bilik '{username}' / 'panitia123' berhasil dibuat.")
+        else:
+            print(f"-> User Bilik '{username}' sudah ada.")
+
     candidates_data = [
         ('kandidat1', 'kandidat1@gmail.com', 'Andi Wijaya', 1, 
          'Mewujudkan masyarakat digital yang cerdas dan mandiri.',

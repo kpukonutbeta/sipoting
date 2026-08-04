@@ -129,14 +129,15 @@ class ResultsProtectionTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['active_tab'], 'voters')
 
-    def test_results_view_redirects_to_home_if_voting(self):
+    def test_results_view_accessible_if_voting(self):
         response = self.client.get("/results/")
-        self.assertEqual(response.status_code, 302)
-        self.assertRedirects(response, "/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['chart_votes'], [])
 
-    def test_api_integrity_stats_forbidden_if_voting(self):
+    def test_api_integrity_stats_allowed_if_voting(self):
         response = self.client.get("/api/integrity-stats/")
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['votes_sequence'], [])
 
 class AuditTrailTest(TestCase):
     def setUp(self):
@@ -144,6 +145,11 @@ class AuditTrailTest(TestCase):
             username="panitia_test",
             password="password123",
             role="committee"
+        )
+        self.booth_user = CustomUser.objects.create_user(
+            username="booth_test",
+            password="password123",
+            role="booth_user"
         )
         self.session = ElectionSession.objects.create(
             nama="Pemilu Audit Trail",
@@ -168,7 +174,7 @@ class AuditTrailTest(TestCase):
         session['voting_token'] = "AUDIT999"
         session.save()
 
-        self.client.login(username="panitia_test", password="password123")
+        self.client.login(username="booth_test", password="password123")
         response = self.client.post("/booth/vote/", {
             "candidate_id": self.candidate.id
         })
@@ -270,7 +276,75 @@ class PrintTokensPaginationTest(TestCase):
         self.assertContains(response, 'class="page-container"', count=3)
 
 
+class RoleSegregationTest(TestCase):
+    def setUp(self):
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Peran",
+            status="voting"
+        )
+        self.reg_user = CustomUser.objects.create_user(
+            username="petugas_reg",
+            password="password123",
+            role="registration_officer"
+        )
+        self.token_user = CustomUser.objects.create_user(
+            username="petugas_token",
+            password="password123",
+            role="token_officer"
+        )
+        self.voter_master = VoterMaster.objects.create(
+            nomor_identitas="11112222",
+            nama_lengkap="Pemilih Uji"
+        )
+        self.voter = VoterProfile.objects.create(
+            election_session=self.session,
+            voter=self.voter_master,
+            status_pemilih="registered"
+        )
 
+    def test_registration_officer_can_access_dashboard_and_restricted_tabs(self):
+        self.client.login(username="petugas_reg", password="password123")
+        response = self.client.get("/committee/?tab=voters")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_tab'], 'voters')
 
+        # Try to access token tab (should fallback to voters tab on backend)
+        response = self.client.get("/committee/?tab=token")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_tab'], 'voters')
 
+        # Try to access forbidden action (e.g. generate mass tokens) -> should raise 403 Forbidden
+        response = self.client.post("/committee/session/generate-tokens/")
+        self.assertEqual(response.status_code, 403)
 
+    def test_token_officer_can_access_dashboard_and_restricted_tabs(self):
+        self.client.login(username="petugas_token", password="password123")
+        response = self.client.get("/committee/?tab=token")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_tab'], 'token')
+
+        # Try to access DPT tab (should fallback to token tab on backend)
+        response = self.client.get("/committee/?tab=voters")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_tab'], 'token')
+
+        # Try to access forbidden action (e.g. verify presence) -> should raise 403 Forbidden
+        response = self.client.get(f"/committee/presence/{self.voter.id}/verify/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_booth_user_only_booth_access(self):
+        # Create booth user
+        booth_user = CustomUser.objects.create_user(
+            username="petugas_bilik",
+            password="password123",
+            role="booth_user"
+        )
+        self.client.login(username="petugas_bilik", password="password123")
+        
+        # Test login redirect or direct access to booth
+        response = self.client.get("/booth/")
+        self.assertEqual(response.status_code, 200)
+        
+        # Try to access committee dashboard -> should raise 403 Forbidden
+        response = self.client.get("/committee/")
+        self.assertEqual(response.status_code, 403)

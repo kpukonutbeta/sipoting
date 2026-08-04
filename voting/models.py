@@ -5,7 +5,10 @@ from django.utils import timezone
 class CustomUser(AbstractUser):
     ROLE_CHOICES = (
         ('admin', 'Super Admin'),
-        ('committee', 'Panitia Penyelenggara'),
+        ('committee', 'Ketua Panitia Penyelenggara'),
+        ('registration_officer', 'Petugas Registrasi'),
+        ('token_officer', 'Petugas Token'),
+        ('booth_user', 'User Bilik Suara'),
         ('candidate', 'Kandidat Pemilihan'),
         ('voter', 'Pemilih'),
     )

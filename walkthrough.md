@@ -1,4 +1,4 @@
-# Walkthrough: Sipoting (Sistem Pemilihan KPU LUBER JURDIL)
+# Walkthrough: Sivoice (Sistem Pemilihan KPU LUBER JURDIL)
 
 Aplikasi ini telah selesai dikembangkan dan diverifikasi menggunakan **Django 6.0**, **SQLite**, dan **Vanilla CSS**. Seluruh workflow dari login pemilih, registrasi kehadiran TPS, pembuatan token QR, bilik suara elektronik, rekonsiliasi data, hingga real count dan pengumuman pemenang telah berfungsi dengan sempurna.
 
@@ -54,7 +54,7 @@ Aplikasi ini telah selesai dikembangkan dan diverifikasi menggunakan **Django 6.
 
 ## 🔒 Desain Keamanan & Kerahasiaan (LUBER JURDIL)
 
-Untuk mematuhi asas **Rahasia**, sistem **Sipoting** menggunakan struktur database yang didekopling (decoupled):
+Untuk mematuhi asas **Rahasia**, sistem **Sivoice** menggunakan struktur database yang didekopling (decoupled):
 1. **Pendaftaran & Token**: 
    - Pemilih terdaftar diverifikasi kehadirannya di TPS, lalu dibuatkan model `VoteToken` berisi kode unik (misalnya: `C623F63B`) yang berkaitan dengan `VoterProfile` pemilih tersebut. Ini memastikan satu pemilih hanya mendapatkan satu hak pilih sekali pakai.
 2. **Pencatatan Pilihan Anonim**:

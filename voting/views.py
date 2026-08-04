@@ -800,8 +800,14 @@ def print_all_tokens(request):
         messages.error(request, "Tidak ada masa pemilihan aktif.")
         return redirect('committee_dashboard')
         
-    tokens = VoteToken.objects.filter(election_session=session)
-    return render(request, 'voting/print_all_tokens.html', {'tokens': tokens, 'session': session})
+    tokens = list(VoteToken.objects.filter(election_session=session).order_by('id'))
+    # Chunk the tokens into groups of 4
+    token_chunks = [tokens[i:i + 4] for i in range(0, len(tokens), 4)]
+    return render(request, 'voting/print_all_tokens.html', {
+        'token_chunks': token_chunks,
+        'session': session,
+        'has_tokens': len(tokens) > 0
+    })
 
 
 @login_required

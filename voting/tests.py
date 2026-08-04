@@ -226,5 +226,51 @@ class AuditTrailTest(TestCase):
         self.assertEqual(response.context['expired_tokens_count'], 2)
 
 
+from sipoting.context_processors import local_ip
+
+class LocalIPContextProcessorTest(TestCase):
+    def test_local_ip_in_context(self):
+        response = self.client.get("/")
+        self.assertIn('local_ip', response.context)
+        self.assertIsNotNone(response.context['local_ip'])
+        self.assertIsInstance(response.context['local_ip'], str)
+        # Check that it is rendered in the footer
+        self.assertContains(response, 'class="footer-ip"')
+        self.assertContains(response, response.context['local_ip'])
+
+
+class PrintTokensPaginationTest(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username="panitia_print_test",
+            password="password123",
+            role="committee"
+        )
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Cetak",
+            status="voting"
+        )
+        for i in range(10):
+            VoteToken.objects.create(
+                election_session=self.session,
+                code=f"TOKEN{i:03d}"
+            )
+
+    def test_print_tokens_chunked_by_four(self):
+        self.client.login(username="panitia_print_test", password="password123")
+        response = self.client.get("/committee/session/print-tokens/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('token_chunks', response.context)
+        
+        chunks = response.context['token_chunks']
+        self.assertEqual(len(chunks), 3)
+        self.assertEqual(len(chunks[0]), 4)
+        self.assertEqual(len(chunks[1]), 4)
+        self.assertEqual(len(chunks[2]), 2)
+        self.assertContains(response, 'class="page-container"', count=3)
+
+
+
+
 
 

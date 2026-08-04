@@ -1,4 +1,4 @@
-# Rencana Implementasi: Aplikasi Voting "Sipoting" (LUBERJURDIL)
+# Rencana Implementasi: Aplikasi Voting "Sivoice" (LUBERJURDIL)
 
 Aplikasi pemilu/voting berbasis Django dan SQLite yang mengimplementasikan asas **LUBER JURDIL** (Langsung, Umum, Bebas, Rahasia, Jujur, Adil) dengan sistem pembagian peran (roles), manajemen token sekali pakai, dan dashboard panitia.
 

@@ -3,120 +3,275 @@
 <head>
     <meta charset="UTF-8">
     <title>Cetak Pool Token - {{ session.nama }}</title>
+    <!-- Google Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #fff;
-            color: #000;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #f8fafc;
+            color: #0f172a;
             margin: 0;
             padding: 20px;
         }
         h1 {
             text-align: center;
-            font-size: 1.5rem;
-            margin-bottom: 20px;
+            font-size: 1.8rem;
+            color: #1e293b;
+            margin-bottom: 5px;
+        }
+        .header-desc {
+            text-align: center;
+            color: #64748b;
+            font-size: 0.95rem;
+            margin-top: 0;
+            margin-bottom: 25px;
         }
         .no-print-btn {
-            display: block;
-            width: 200px;
-            margin: 10px auto 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             padding: 10px 20px;
             background: #4f46e5;
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 1rem;
-            font-weight: bold;
+            font-size: 0.95rem;
+            font-weight: 600;
             cursor: pointer;
             text-align: center;
             text-decoration: none;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);
         }
         .no-print-btn:hover {
             background: #4338ca;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 12px -1px rgba(79, 70, 229, 0.3);
         }
-        .grid-container {
+        .page-container {
+            background: #fff;
+            max-width: 800px;
+            margin: 30px auto;
+            padding: 30px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 15px;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 20px;
+            box-sizing: border-box;
+            aspect-ratio: 1 / 1.414; /* A4 Ratio on screen */
+            position: relative;
         }
+        
+        /* Page info visual on screen */
+        .page-container::before {
+            content: "Halaman A4 - Lembar " attr(data-page);
+            position: absolute;
+            top: -25px;
+            left: 0;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
         .token-card {
-            border: 2px dashed #000;
-            border-radius: 8px;
-            padding: 15px;
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 20px;
             text-align: center;
             background: #fff;
-            page-break-inside: avoid;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: inset 0 0 12px rgba(0,0,0,0.01);
+            transition: all 0.2s;
+        }
+        .token-card:hover {
+            border-color: #6366f1;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px -4px rgba(0,0,0,0.05);
         }
         .token-title {
-            font-size: 0.8rem;
+            font-size: 1.15rem;
             font-weight: 700;
-            letter-spacing: 0.05em;
-            margin-bottom: 5px;
+            color: #0f172a;
+            margin: 0 0 10px 0;
+            letter-spacing: -0.01em;
         }
         .qr-placeholder {
             margin: 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fff;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+        }
+        .token-code-container {
+            margin: 10px 0;
+        }
+        .token-code-label {
+            font-size: 0.75rem;
+            color: #64748b;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            margin-bottom: 2px;
         }
         .token-code {
-            font-size: 1.6rem;
+            font-size: 2.1rem;
             font-weight: 900;
-            font-family: monospace;
-            letter-spacing: 0.05em;
+            font-family: 'Courier New', Courier, monospace;
+            letter-spacing: 0.1em;
+            color: #4f46e5;
+            margin: 0;
         }
-        .token-info {
-            font-size: 0.7rem;
-            color: #555;
-            margin-top: 5px;
-            border-top: 1px solid #ddd;
-            padding-top: 5px;
+        .token-metadata {
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 10px 14px;
+            text-align: left;
+            border: 1px solid #e2e8f0;
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 10px;
+        }
+        .metadata-row {
+            font-size: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .metadata-row:not(:first-child) {
+            border-top: 1px solid #e2e8f0;
+            padding-top: 6px;
+            margin-top: 6px;
+        }
+        .metadata-row .label {
+            color: #64748b;
+        }
+        .metadata-row .value {
+            color: #0f172a;
+            font-weight: 700;
         }
 
         @media print {
             @page {
+                size: A4 portrait;
                 margin: 0;
             }
-            .no-print {
-                display: none !important;
-            }
             body {
-                padding: 3px 0 0 0 !important;
+                background: #fff !important;
+                color: #000 !important;
+                padding: 0 !important;
                 margin: 0 !important;
             }
-            .grid-container {
-                margin-top: 3px !important;
+            .no-print, .page-container::before {
+                display: none !important;
+            }
+            .page-container {
+                width: 210mm;
+                height: 297mm;
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 10mm !important; /* Closer margins */
+                border: none !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                page-break-after: always;
+                page-break-inside: avoid;
+                gap: 8mm !important; /* Closer gap */
+                aspect-ratio: auto !important;
+            }
+            .page-container:last-child {
+                page-break-after: avoid;
             }
             .token-card {
+                border: 2px dashed #000 !important;
+                border-radius: 0 !important; /* Flat corner like single card */
+                box-shadow: none !important;
+                background: #fff !important;
+                padding: 20px !important;
+            }
+            .token-card:hover {
+                transform: none !important;
+            }
+            .token-title {
+                color: #000 !important;
+                font-size: 1.15rem !important;
+            }
+            .token-code {
+                color: #000 !important;
+            }
+            .qr-placeholder {
+                background: #fff !important;
+                border: 1px solid #000 !important;
+                padding: 12px !important;
+                border-radius: 8px !important;
+            }
+            .token-metadata {
+                background: #fff !important;
                 border-color: #000 !important;
+            }
+            .metadata-row .label {
+                color: #000 !important;
+            }
+            .metadata-row .value {
+                color: #000 !important;
             }
         }
     </style>
 </head>
 <body>
 
-    <div class="no-print" style="text-align: center; margin-bottom: 20px;">
+    <div class="no-print" style="text-align: center; margin-bottom: 40px; margin-top: 20px;">
         <h1>🖨️ Cetak Semua Token Fisik</h1>
-        <p>Silakan klik tombol di bawah untuk mencetak lembar barcode token. Gunting lembaran ini untuk dibagikan secara acak ke pemilih.</p>
-        <div style="display: flex; justify-content: center; gap: 10px;">
-            <button onclick="window.print()" class="no-print-btn" style="margin: 0;">🖨️ Mulai Cetak (Print)</button>
-            <a href="/committee/" class="no-print-btn" style="margin: 0; background: #64748b;">Kembali ke Dashboard</a>
+        <p class="header-desc">Setiap lembar A4 akan memuat tepat 4 token pemilu untuk dipotong dan dibagikan.</p>
+        <div style="display: flex; justify-content: center; gap: 12px;">
+            <button onclick="window.print()" class="no-print-btn">🖨️ Mulai Cetak (Print)</button>
+            <a href="/committee/" class="no-print-btn" style="background: #64748b; box-shadow: 0 4px 6px -1px rgba(100, 116, 139, 0.2);">Kembali ke Dashboard</a>
         </div>
     </div>
 
-    <div class="grid-container">
-        {% for token in tokens %}
-            <div class="token-card">
-                <div class="token-title">SIPOTING - SURAT SUARA DIGITAL</div>
-                <div class="qr-placeholder">
-                    <canvas class="qr-code-canvas" data-code="{{ token.code }}"></canvas>
+    {% for chunk in token_chunks %}
+        <div class="page-container" data-page="{{ forloop.counter }}">
+            {% for token in chunk %}
+                <div class="token-card">
+                    <h2 class="token-title">KARTU TOKEN SUARA</h2>
+                    
+                    <div class="qr-placeholder">
+                        <canvas class="qr-code-canvas" data-code="{{ token.code }}"></canvas>
+                    </div>
+
+                    <div class="token-code-container">
+                        <div class="token-code-label">KODE TOKEN:</div>
+                        <div class="token-code">{{ token.code }}</div>
+                    </div>
+
+                    <div class="token-metadata">
+                        <div class="metadata-row">
+                            <span class="label">Tipe Tiket:</span>
+                            <strong class="value">Surat Suara Digital (Sekali Pakai)</strong>
+                        </div>
+                        <div class="metadata-row">
+                            <span class="label">Sesi Pemilu:</span>
+                            <strong class="value">{{ token.election_session.nama }}</strong>
+                        </div>
+                    </div>
                 </div>
-                <div class="token-code">{{ token.code }}</div>
-                <div class="token-info">Sesi Pemilu: {{ token.election_session.nama }}</div>
-            </div>
-        {% empty %}
-            <div style="grid-column: span 3; text-align: center; padding: 50px;">
-                Belum ada token yang dibuat. Silakan generate token terlebih dahulu di dashboard persiapan.
-            </div>
-        {% endfor %}
-    </div>
+            {% endfor %}
+        </div>
+    {% empty %}
+        <div style="text-align: center; padding: 100px 20px; color: #64748b;">
+            <h2>Belum ada token yang dibuat</h2>
+            <p>Silakan generate token terlebih dahulu di dashboard persiapan.</p>
+            <a href="/committee/" class="no-print-btn" style="background: #64748b; margin-top: 15px;">Kembali ke Dashboard</a>
+        </div>
+    {% endfor %}
 
     <!-- Import QRious QR generator from CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
@@ -127,10 +282,10 @@
                 new QRious({
                     element: canvas,
                     value: code,
-                    size: 110,
+                    size: 170, // Much larger QR Code
                     background: '#ffffff',
                     foreground: '#000000',
-                    level: 'M'
+                    level: 'H' // High density, matches single print card
                 });
             } catch (e) {
                 console.error("Gagal men-generate QR untuk: " + code, e);

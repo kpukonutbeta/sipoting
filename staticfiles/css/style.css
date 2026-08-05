@@ -613,3 +613,38 @@ footer {
     background-color: var(--bg-footer);
     margin-top: auto;
 }
+
+/* Spinner animation & styles */
+.spinner-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-grow: 1;
+}
+
+.spinner-container input {
+    padding-right: 2.5rem !important;
+}
+
+.search-spinner {
+    position: absolute;
+    right: 0.75rem;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.spinner-circle {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 2px solid rgba(79, 70, 229, 0.15);
+    border-top-color: var(--color-primary, #4f46e5);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+

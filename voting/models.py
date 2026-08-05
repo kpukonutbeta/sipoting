@@ -104,6 +104,7 @@ class VoterProfile(models.Model):
     deskripsi = models.TextField(blank=True, null=True, verbose_name="Deskripsi/Kelas")
     status_pemilih = models.CharField(max_length=20, choices=STATUS_CHOICES, default='registered')
     is_excluded = models.BooleanField(default=False, verbose_name="Dikecualikan")
+    presence_registered_at = models.DateTimeField(null=True, blank=True, verbose_name="Waktu Registrasi Kehadiran")
 
     def __str__(self):
         desc = f" ({self.deskripsi})" if self.deskripsi else ""

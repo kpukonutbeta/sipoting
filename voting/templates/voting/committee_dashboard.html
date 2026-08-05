@@ -187,15 +187,71 @@
 
             <form method="GET" class="search-container">
                 <input type="hidden" name="tab" value="voters">
-                <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, NISN, atau Nama Pemilih..." value="">
+                <div class="spinner-container">
+                    <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, NISN, atau Nama Pemilih..." value="">
+                    <div class="search-spinner">
+                        <div class="spinner-circle"></div>
+                    </div>
+                </div>
                 <button type="submit" class="btn btn-primary">🔍 Cari</button>
                 <button type="button" class="btn btn-secondary btn-reset-filter" style="display: none;">Reset</button>
             </form>
+
+            <!-- Dropdown Filters Row -->
+            <div class="filters-row" style="display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center;">
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 140px;">
+                    <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">Jenis Kelamin</label>
+                    <select id="filter-gender" class="form-input" style="padding: 0.4rem 0.75rem; height: auto;">
+                        <option value="">Semua</option>
+                        <option value="L">Laki-Laki</option>
+                        <option value="P">Perempuan</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 160px;">
+                    <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">Status Wajah</label>
+                    <select id="filter-face" class="form-input" style="padding: 0.4rem 0.75rem; height: auto;">
+                        <option value="">Semua</option>
+                        <option value="registered">Terdaftar</option>
+                        <option value="unregistered">Belum Terdaftar</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 160px;">
+                    <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">Pengecualian</label>
+                    <select id="filter-excluded" class="form-input" style="padding: 0.4rem 0.75rem; height: auto;">
+                        <option value="">Semua</option>
+                        <option value="true">Dikecualikan</option>
+                        <option value="false">Tidak Dikecualikan</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- DPT Stats Summary -->
+            <div class="stats-summary-grid" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+                <div class="stat-mini-card" style="flex: 1; min-width: 130px; background: rgba(79, 70, 229, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(79, 70, 229, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Tampil</div>
+                    <div id="stat-showing-count" style="font-size: 1.35rem; font-weight: 800; color: #4f46e5;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 130px; background: rgba(239, 68, 68, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Belum Terdaftar</div>
+                    <div id="stat-unregistered-count" style="font-size: 1.35rem; font-weight: 800; color: #ef4444;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 130px; background: rgba(16, 185, 129, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Terdaftar</div>
+                    <div id="stat-registered-count" style="font-size: 1.35rem; font-weight: 800; color: #10b981;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 130px; background: rgba(245, 158, 11, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Dikecualikan</div>
+                    <div id="stat-excluded-count" style="font-size: 1.35rem; font-weight: 800; color: #f59e0b;">0</div>
+                </div>
+            </div>
 
             <div class="table-container">
                 <table>
                     <thead>
                         <tr>
+                            <th style="width: 50px; text-align: center;">No</th>
                             <th>NISN/NIK</th>
                             <th>Nama Pemilih</th>
                             <th style="text-align: center;">Status Wajah</th>
@@ -205,7 +261,11 @@
                     </thead>
                     <tbody>
                         {% for voter in voters_list %}
-                            <tr>
+                            <tr class="voter-row" 
+                                data-gender="{{ voter.voter.jenis_kelamin|default:'' }}" 
+                                data-face="{% if voter.voter.face_descriptor %}registered{% else %}unregistered{% endif %}" 
+                                data-excluded="{% if voter.is_excluded %}true{% else %}false{% endif %}">
+                                <td class="voter-index" style="text-align: center; font-weight: bold; color: var(--text-muted);">{{ forloop.counter }}</td>
                                 <td style="font-family: monospace; font-weight: 600;">{{ voter.voter.nomor_identitas|default:"-" }}</td>
                                 <td>
                                     <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
@@ -246,7 +306,7 @@
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">
                                     Tidak ada data pemilih ditemukan.
                                 </td>
                             </tr>
@@ -345,7 +405,12 @@
 
             <form method="GET" class="search-container">
                 <input type="hidden" name="tab" value="presence">
-                <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, NISN, atau Nama Pemilih..." value="">
+                <div class="spinner-container">
+                    <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK, NISN, atau Nama Pemilih..." value="">
+                    <div class="search-spinner">
+                        <div class="spinner-circle"></div>
+                    </div>
+                </div>
                 <button type="submit" class="btn btn-primary">🔍 Cari</button>
                 <button type="button" class="btn btn-secondary btn-reset-filter" style="display: none;">Reset</button>
             </form>
@@ -379,7 +444,14 @@
                                             🔍 Verifikasi Kehadiran
                                         </a>
                                     {% else %}
-                                        <span style="color: var(--text-muted); font-size: 0.85rem;">Terdaftar di TPS</span>
+                                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem;">
+                                            <span style="color: var(--text-muted); font-size: 0.85rem;">Terdaftar di TPS</span>
+                                            {% if user.is_superuser %}
+                                                <a href="{% url 'super_admin_deregister' voter.id %}" class="btn btn-danger btn-sm" onclick="return confirm('Apakah Anda yakin ingin melakukan deregistrasi (batal hadir/pilih) untuk pemilih {{ voter.voter.nama_lengkap }}?');" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                                    ⚠️ Deregistrasi
+                                                </a>
+                                            {% endif %}
+                                        </div>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -777,17 +849,33 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Function to filter table rows
-    function applyFilter(query) {
-        query = query.toLowerCase().trim();
+    function applyFilter() {
+        const searchInput = document.querySelector('input[name="voter_search"]');
+        const query = searchInput ? (searchInput.value || '').toLowerCase().trim() : '';
         
-        // Show/hide reset buttons based on query
+        const filterGender = document.getElementById('filter-gender');
+        const gender = filterGender ? filterGender.value : '';
+        
+        const filterFace = document.getElementById('filter-face');
+        const face = filterFace ? filterFace.value : '';
+        
+        const filterExcluded = document.getElementById('filter-excluded');
+        const excluded = filterExcluded ? filterExcluded.value : '';
+        
+        // Show/hide reset buttons based on current filters
         const resetBtns = document.querySelectorAll('.btn-reset-filter');
         resetBtns.forEach(btn => {
-            btn.style.display = query ? 'inline-block' : 'none';
+            btn.style.display = (query || gender || face || excluded) ? 'inline-block' : 'none';
         });
 
         // Find all tables that have voter rows
         const tables = document.querySelectorAll('.table-container table');
+        
+        let totalShowing = 0;
+        let totalUnregistered = 0;
+        let totalRegistered = 0;
+        let totalExcluded = 0;
+
         tables.forEach(table => {
             const tbody = table.querySelector('tbody');
             if (!tbody) return;
@@ -809,12 +897,49 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 
                 totalVoters++;
+                
+                // Get data attributes for filters
+                const rowGender = row.getAttribute('data-gender') || '';
+                const rowFace = row.getAttribute('data-face') || '';
+                const rowExcluded = row.getAttribute('data-excluded') || '';
                 const text = row.innerText.toLowerCase();
-                if (text.includes(query)) {
+                
+                // Check matches
+                const queryMatch = !query || text.includes(query);
+                const genderMatch = !gender || rowGender === gender;
+                const faceMatch = !face || rowFace === face;
+                const excludedMatch = !excluded || rowExcluded === excluded;
+                
+                if (queryMatch && genderMatch && faceMatch && excludedMatch) {
                     row.style.display = '';
                     visibleCount++;
+                    
+                    // Increment showing stats
+                    totalShowing++;
+                    if (rowFace === 'registered') {
+                        totalRegistered++;
+                    } else if (rowFace === 'unregistered') {
+                        totalUnregistered++;
+                    }
+                    if (rowExcluded === 'true') {
+                        totalExcluded++;
+                    }
                 } else {
                     row.style.display = 'none';
+                }
+            });
+
+            // Update visible index numbering for table rows dynamically
+            let visibleIndex = 1;
+            rows.forEach(row => {
+                if (row.cells.length === 1 && row.querySelector('td').getAttribute('colspan')) {
+                    return;
+                }
+                if (row.style.display !== 'none') {
+                    const indexCell = row.querySelector('.voter-index');
+                    if (indexCell) {
+                        indexCell.innerText = visibleIndex++;
+                    }
                 }
             });
 
@@ -832,6 +957,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 tbody.appendChild(emptyRow);
             }
         });
+
+        // Update stats DOM
+        const showingEl = document.getElementById('stat-showing-count');
+        const unregisteredEl = document.getElementById('stat-unregistered-count');
+        const registeredEl = document.getElementById('stat-registered-count');
+        const excludedEl = document.getElementById('stat-excluded-count');
+
+        if (showingEl) showingEl.innerText = totalShowing;
+        if (unregisteredEl) unregisteredEl.innerText = totalUnregistered;
+        if (registeredEl) registeredEl.innerText = totalRegistered;
+        if (excludedEl) excludedEl.innerText = totalExcluded;
     }
 
     // Load query from localStorage
@@ -840,8 +976,21 @@ document.addEventListener('DOMContentLoaded', () => {
         searchInputs.forEach(input => {
             input.value = savedQuery;
         });
-        applyFilter(savedQuery);
     }
+    
+    // Call initial filter to populate stats on page load
+    applyFilter();
+
+    // Attach listeners for change on dropdown filters
+    const filterGender = document.getElementById('filter-gender');
+    const filterFace = document.getElementById('filter-face');
+    const filterExcluded = document.getElementById('filter-excluded');
+
+    if (filterGender) filterGender.addEventListener('change', applyFilter);
+    if (filterFace) filterFace.addEventListener('change', applyFilter);
+    if (filterExcluded) filterExcluded.addEventListener('change', applyFilter);
+
+    let filterTimeout = null;
 
     // Listen for input changes
     searchInputs.forEach(input => {
@@ -856,7 +1005,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
             
-            applyFilter(query);
+            // Show spinners to indicate filtering process
+            document.querySelectorAll('.search-spinner').forEach(spinner => {
+                spinner.style.display = 'flex';
+            });
+
+            // Debounce: Clear any pending filter action
+            if (filterTimeout) {
+                clearTimeout(filterTimeout);
+            }
+
+            // Trigger search after 350ms delay
+            filterTimeout = setTimeout(() => {
+                applyFilter();
+                // Hide spinners
+                document.querySelectorAll('.search-spinner').forEach(spinner => {
+                    spinner.style.display = 'none';
+                });
+            }, 350);
         });
     });
     
@@ -865,11 +1031,21 @@ document.addEventListener('DOMContentLoaded', () => {
     resetButtons.forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
+            if (filterTimeout) {
+                clearTimeout(filterTimeout);
+            }
             localStorage.removeItem('dpt_filter_query');
             searchInputs.forEach(input => {
                 input.value = '';
             });
-            applyFilter('');
+            if (filterGender) filterGender.value = '';
+            if (filterFace) filterFace.value = '';
+            if (filterExcluded) filterExcluded.value = '';
+            
+            document.querySelectorAll('.search-spinner').forEach(spinner => {
+                spinner.style.display = 'none';
+            });
+            applyFilter();
         });
     });
 });

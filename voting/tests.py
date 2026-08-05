@@ -370,3 +370,96 @@ class RoleSegregationTest(TestCase):
         # Try to access committee dashboard -> should raise 403 Forbidden
         response = self.client.get("/committee/")
         self.assertEqual(response.status_code, 403)
+
+
+class SuperAdminDeregisterTest(TestCase):
+    def setUp(self):
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Super Admin",
+            status="voting"
+        )
+        self.super_user = CustomUser.objects.create_superuser(
+            username="superadmin",
+            password="password123",
+            email="super@kpu.go.id"
+        )
+        self.normal_user = CustomUser.objects.create_user(
+            username="panitia_biasa",
+            password="password123",
+            role="committee"
+        )
+        self.voter_master = VoterMaster.objects.create(
+            nomor_identitas="99998888",
+            nama_lengkap="Pemilih Dereg"
+        )
+        self.voter = VoterProfile.objects.create(
+            election_session=self.session,
+            voter=self.voter_master,
+            status_pemilih="present"
+        )
+
+    def test_normal_user_cannot_deregister(self):
+        self.client.login(username="panitia_biasa", password="password123")
+        response = self.client.get(f"/committee/voter/{self.voter.id}/super-deregister/")
+        self.assertEqual(response.status_code, 403)
+        self.voter.refresh_from_db()
+        self.assertEqual(self.voter.status_pemilih, "present")
+
+    def test_super_admin_can_deregister(self):
+        self.client.login(username="superadmin", password="password123")
+        response = self.client.get(f"/committee/voter/{self.voter.id}/super-deregister/")
+        self.assertRedirects(response, "/committee/?tab=presence")
+        self.voter.refresh_from_db()
+        self.assertEqual(self.voter.status_pemilih, "registered")
+
+
+class VoterPresenceSortingTest(TestCase):
+    def setUp(self):
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Urutan Kehadiran",
+            status="voting"
+        )
+        self.token_user = CustomUser.objects.create_user(
+            username="petugas_token",
+            password="password123",
+            role="token_officer"
+        )
+        self.v1 = VoterMaster.objects.create(nomor_identitas="100", nama_lengkap="Zelda")
+        self.v2 = VoterMaster.objects.create(nomor_identitas="200", nama_lengkap="Alisa")
+        self.v3 = VoterMaster.objects.create(nomor_identitas="300", nama_lengkap="Mona")
+        
+        self.p1 = VoterProfile.objects.create(election_session=self.session, voter=self.v1, status_pemilih="registered")
+        self.p2 = VoterProfile.objects.create(election_session=self.session, voter=self.v2, status_pemilih="registered")
+        self.p3 = VoterProfile.objects.create(election_session=self.session, voter=self.v3, status_pemilih="registered")
+
+    def test_sorting_by_attendance_time(self):
+        from django.utils import timezone
+        
+        self.p3.status_pemilih = "present"
+        self.p3.presence_registered_at = timezone.now() - timedelta(minutes=10)
+        self.p3.save()
+        
+        self.p1.status_pemilih = "present"
+        self.p1.presence_registered_at = timezone.now() - timedelta(minutes=5)
+        self.p1.save()
+        
+        self.p2.status_pemilih = "present"
+        self.p2.presence_registered_at = timezone.now()
+        self.p2.save()
+        
+        self.client.login(username="petugas_token", password="password123")
+        response = self.client.get("/committee/?tab=token")
+        self.assertEqual(response.status_code, 200)
+        present_list = list(response.context['present_voters'])
+        self.assertEqual(present_list[0].id, self.p3.id)
+        self.assertEqual(present_list[1].id, self.p1.id)
+        self.assertEqual(present_list[2].id, self.p2.id)
+        
+        response_api = self.client.get("/api/present-voters/")
+        self.assertEqual(response_api.status_code, 200)
+        data = response_api.json()
+        self.assertEqual(data['present_voters'][0]['id'], self.p3.id)
+        self.assertEqual(data['present_voters'][1]['id'], self.p1.id)
+        self.assertEqual(data['present_voters'][2]['id'], self.p2.id)
+
+

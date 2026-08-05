@@ -30,6 +30,7 @@ urlpatterns = [
     path('committee/token/<int:token_id>/view/', views.view_single_token, name='view_single_token'),
     path('committee/voter/<int:voter_id>/deregister/', views.deregister_voter, name='deregister_voter'),
     path('committee/voter/<int:voter_id>/reset/', views.reset_voter_status, name='reset_voter_status'),
+    path('committee/voter/<int:voter_id>/super-deregister/', views.super_admin_deregister_voter, name='super_admin_deregister'),
     path('committee/voter/<int:voter_id>/toggle-exclude/', views.toggle_exclude_voter, name='toggle_exclude_voter'),
     path('committee/session/reset/', views.reset_voting_session, name='reset_voting_session'),
     path('committee/publish/', views.publish_results, name='publish_results'),

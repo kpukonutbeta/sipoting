@@ -305,7 +305,7 @@ def committee_dashboard(request):
         ).order_by('status_weight', 'voter__nama_lengkap')
 
     # 2. Token Generator tab: list of voters marked as 'present'
-    present_voters = VoterProfile.objects.filter(election_session=session, status_pemilih='present')
+    present_voters = VoterProfile.objects.filter(election_session=session, status_pemilih='present').order_by('presence_registered_at', 'id')
 
     # 3. Integrity Monitoring Stats
     tps_registered_voters = VoterProfile.objects.filter(election_session=session, status_pemilih__in=['present', 'token_given', 'voted']).count()
@@ -422,6 +422,7 @@ def committee_verify_presence(request, voter_id):
             if voter.voter.face_descriptor:
                 if session.status == 'voting':
                     voter.status_pemilih = 'present'
+                    voter.presence_registered_at = timezone.now()
                     messages.success(request, f"Verifikasi wajah berhasil! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
                     voter.save()
                 else:
@@ -436,6 +437,7 @@ def committee_verify_presence(request, voter_id):
                 voter.voter.save()
                 if session.status == 'voting':
                     voter.status_pemilih = 'present'
+                    voter.presence_registered_at = timezone.now()
                     messages.success(request, f"Registrasi wajah berhasil! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
                 else:
                     voter.status_pemilih = 'registered'
@@ -447,6 +449,7 @@ def committee_verify_presence(request, voter_id):
         elif verification_type == 'bypass':
             if session.status == 'voting':
                 voter.status_pemilih = 'present'
+                voter.presence_registered_at = timezone.now()
                 messages.success(request, f"Kehadiran berhasil dikonfirmasi (Bypass Manual)! Pemilih {voter.voter.nama_lengkap} aktif (Hadir di TPS).")
             else:
                 voter.status_pemilih = 'registered'
@@ -478,6 +481,7 @@ def mark_present(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     if voter.status_pemilih == 'registered':
         voter.status_pemilih = 'present'
+        voter.presence_registered_at = timezone.now()
         voter.save()
         messages.success(request, f"Pemilih {voter.voter.nama_lengkap} ditandai hadir di TPS.")
     else:
@@ -550,11 +554,30 @@ def reset_voter_status(request, voter_id):
     voter = get_object_or_404(VoterProfile, id=voter_id)
     if voter.status_pemilih in ['present', 'token_given']:
         voter.status_pemilih = 'registered'
+        voter.presence_registered_at = None
         voter.save()
         messages.success(request, f"Status kehadiran pemilih {voter.voter.nama_lengkap} berhasil direset.")
     else:
         messages.error(request, "Tidak bisa mereset pemilih yang sudah selesai memilih.")
     return redirect('/committee/?tab=monitor')
+
+
+@login_required
+def super_admin_deregister_voter(request, voter_id):
+    if not request.user.is_superuser:
+        raise PermissionDenied("Hanya Super Admin yang dapat melakukan tindakan ini.")
+        
+    voter = get_object_or_404(VoterProfile, id=voter_id)
+    if voter.status_pemilih != 'registered':
+        old_status = voter.get_status_pemilih_display()
+        voter.status_pemilih = 'registered'
+        voter.presence_registered_at = None
+        voter.save()
+        messages.success(request, f"Pemilih {voter.voter.nama_lengkap} (sebelumnya: {old_status}) berhasil dide-registrasi kembali ke status Terdaftar.")
+    else:
+        messages.error(request, f"Pemilih {voter.voter.nama_lengkap} sudah berstatus Terdaftar.")
+        
+    return redirect('/committee/?tab=presence')
 
 
 @login_required
@@ -996,7 +1019,7 @@ def api_present_voters(request):
     present_voters = VoterProfile.objects.filter(
         election_session=session,
         status_pemilih='present'
-    ).select_related('voter').order_by('voter__nama_lengkap')
+    ).select_related('voter').order_by('presence_registered_at', 'id')
     
     voters_data = []
     for v in present_voters:

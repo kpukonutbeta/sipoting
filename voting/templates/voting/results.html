@@ -52,26 +52,46 @@
         <h2 style="font-size: 1.5rem; font-weight: 700; margin-top: 1rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; letter-spacing: -0.01em;">
             🛡️ Validasi Integritas Data TPS (Jujur & Adil)
         </h2>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 2.5rem;">
-            <!-- Card 1 -->
+        <div class="integrity-grid">
+            <!-- Card: Jumlah DPT -->
+            <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Jumlah DPT</div>
+                <div id="stat-total-dpt" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ total_dpt }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Total pemilih tetap terdaftar dalam DPT</div>
+            </div>
+            <!-- Card: DPT Registrasi di TPS -->
             <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
                 <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">DPT Registrasi di TPS</div>
                 <div id="stat-tps-voters" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ tps_registered_voters }}</div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Total pemilih yang terverifikasi kehadiran fisik</div>
             </div>
-            <!-- Card 2 -->
+            <!-- Card: Token Dibagikan -->
+            <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Token Dibagikan</div>
+                <div id="stat-distributed-tokens" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ distributed_tokens_count }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Total token fisik yang telah diserahkan ke DPT</div>
+            </div>
+            <!-- Card: Token Belum Terpakai -->
+            <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
+                <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Token Belum Terpakai</div>
+                <div id="stat-unused-tokens" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ unused_tokens_count }}</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Token aktif / kadaluarsa yang belum dicoblos</div>
+            </div>
+            <!-- Card: Token Terpakai -->
             <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
                 <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Token Terpakai</div>
                 <div id="stat-used-tokens" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ used_tokens_count }}</div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Jumlah token fisik unik yang telah dicoblos</div>
             </div>
-            <!-- Card 3 (Expired Tokens) -->
+            <!-- Card: Token Kadaluarsa -->
+            {% if config.token_expiry_minutes > 0 %}
             <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
                 <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Token Kadaluarsa</div>
                 <div id="stat-expired-tokens" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ expired_tokens_count }}</div>
                 <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.4;">Jumlah token diserahkan yang tidak digunakan/expired</div>
             </div>
-            <!-- Card 4 -->
+            {% endif %}
+            <!-- Card: Total Suara Masuk -->
             <div class="card" style="text-align: center; padding: 2rem 1.5rem; background: rgba(30, 41, 59, 0.3); border: 1px solid var(--border-color); border-radius: 1rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
                 <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Total Suara Masuk</div>
                 <div id="stat-total-votes" style="font-size: 3.5rem; font-weight: 800; color: #ff4a5a; transition: all 0.3s ease; line-height: 1;">{{ total_votes_count }}</div>
@@ -116,6 +136,7 @@
                         <div id="progress-vote-bar" style="background: linear-gradient(90deg, #10b981, #34d399); height: 100%; width: {% widthratio used_tokens_count total_dpt 100 %}%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 9999px;"></div>
                     </div>
                 </div>
+                {% if config.token_expiry_minutes > 0 %}
                 <div>
                     <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; display: flex; justify-content: space-between; font-weight: 500;">
                         <span>Token Kadaluarsa:</span>
@@ -125,6 +146,7 @@
                         <div id="progress-expired-bar" style="background: linear-gradient(90deg, #ef4444, #f87171); height: 100%; width: {% widthratio expired_tokens_count total_dpt 100 %}%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 9999px;"></div>
                     </div>
                 </div>
+                {% endif %}
             </div>
         </div>
     </div> <!-- end integrity-stats-content -->
@@ -310,6 +332,23 @@
 
 {% block extra_js %}
 <style>
+    .integrity-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.75rem;
+        margin-bottom: 2.5rem;
+    }
+    @media (max-width: 768px) {
+        .integrity-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+    @media (max-width: 480px) {
+        .integrity-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
     @keyframes pulse {
         0% { transform: scale(0.95); opacity: 0.5; }
         50% { transform: scale(1.1); opacity: 1; }
@@ -516,8 +555,11 @@
                         return;
                     }
 
+                    const statTotalDpt = document.getElementById('stat-total-dpt');
                     const statTpsVoters = document.getElementById('stat-tps-voters');
+                    const statDistributedTokens = document.getElementById('stat-distributed-tokens');
                     const statUsedTokens = document.getElementById('stat-used-tokens');
+                    const statUnusedTokens = document.getElementById('stat-unused-tokens');
                     const statExpiredTokens = document.getElementById('stat-expired-tokens');
                     const statTotalVotes = document.getElementById('stat-total-votes');
                     
@@ -532,8 +574,11 @@
 
                     const color = data.integrity_ok ? '#10b981' : '#ff4a5a';
                     
+                    animateValueChange(statTotalDpt, data.total_dpt, color);
                     animateValueChange(statTpsVoters, data.tps_registered_voters, color);
+                    animateValueChange(statDistributedTokens, data.distributed_tokens_count, color);
                     animateValueChange(statUsedTokens, data.used_tokens_count, color);
+                    animateValueChange(statUnusedTokens, data.unused_tokens_count, color);
                     animateValueChange(statExpiredTokens, data.expired_tokens_count, color);
                     animateValueChange(statTotalVotes, data.total_votes_count, color);
                     

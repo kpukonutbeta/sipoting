@@ -132,6 +132,8 @@ class VoteToken(models.Model):
             return False
         if not self.distributed_at:
             return False
+        if self.election_session.token_expiry_minutes == 0:
+            return True
         from datetime import timedelta
         expiry_limit = self.distributed_at + timedelta(minutes=self.election_session.token_expiry_minutes)
         return timezone.now() <= expiry_limit

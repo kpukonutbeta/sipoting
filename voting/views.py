@@ -312,7 +312,9 @@ def committee_dashboard(request):
     used_tokens_count = VoteToken.objects.filter(election_session=session, is_used=True).count()
     total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
     
-    if session.status in ['published', 'closed']:
+    if session.token_expiry_minutes == 0:
+        expired_tokens_count = 0
+    elif session.status in ['published', 'closed']:
         expired_tokens_count = VoteToken.objects.filter(
             election_session=session,
             is_distributed=True,
@@ -763,11 +765,14 @@ def results_view(request):
     
     distributed_tokens_count = VoteToken.objects.filter(election_session=session, is_distributed=True).count()
     used_tokens_count = VoteToken.objects.filter(election_session=session, is_used=True).count()
+    unused_tokens_count = VoteToken.objects.filter(election_session=session, is_used=False).count()
     total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
     
     tps_registered_voters = max(status_present + status_token_given + status_voted, distributed_tokens_count, used_tokens_count)
     
-    if session.status in ['published', 'closed']:
+    if session.token_expiry_minutes == 0:
+        expired_tokens_count = 0
+    elif session.status in ['published', 'closed']:
         expired_tokens_count = VoteToken.objects.filter(
             election_session=session,
             is_distributed=True,
@@ -800,6 +805,7 @@ def results_view(request):
         'tps_registered_voters': tps_registered_voters,
         'distributed_tokens_count': distributed_tokens_count,
         'used_tokens_count': used_tokens_count,
+        'unused_tokens_count': unused_tokens_count,
         'expired_tokens_count': expired_tokens_count,
         'total_votes_count': total_votes_count,
         'integrity_ok': integrity_ok,
@@ -928,9 +934,12 @@ def api_integrity_stats(request):
     
     distributed_tokens_count = VoteToken.objects.filter(election_session=session, is_distributed=True).count()
     used_tokens_count = VoteToken.objects.filter(election_session=session, is_used=True).count()
+    unused_tokens_count = VoteToken.objects.filter(election_session=session, is_used=False).count()
     total_votes_count = AnonymousVote.objects.filter(election_session=session).count()
     
-    if session.status in ['published', 'closed']:
+    if session.token_expiry_minutes == 0:
+        expired_tokens_count = 0
+    elif session.status in ['published', 'closed']:
         expired_tokens_count = VoteToken.objects.filter(
             election_session=session,
             is_distributed=True,
@@ -965,6 +974,7 @@ def api_integrity_stats(request):
         'tps_registered_voters': tps_registered_voters,
         'distributed_tokens_count': distributed_tokens_count,
         'used_tokens_count': used_tokens_count,
+        'unused_tokens_count': unused_tokens_count,
         'expired_tokens_count': expired_tokens_count,
         'total_votes_count': total_votes_count,
         'integrity_ok': integrity_ok,

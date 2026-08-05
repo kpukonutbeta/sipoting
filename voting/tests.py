@@ -231,6 +231,28 @@ class AuditTrailTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['expired_tokens_count'], 2)
 
+    def test_zero_expiry_minutes_never_expires(self):
+        # Setting token_expiry_minutes = 0
+        self.session.token_expiry_minutes = 0
+        self.session.save()
+
+        # Create a token distributed long ago
+        token = VoteToken.objects.create(
+            election_session=self.session,
+            code="ZEROEXP",
+            is_distributed=True,
+            distributed_at=timezone.now() - timedelta(hours=10),
+            is_used=False
+        )
+
+        # It must still be valid
+        self.assertTrue(token.is_valid())
+
+        # Expired tokens count should be 0
+        response = self.client.get("/results/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['expired_tokens_count'], 0)
+
 
 from sipoting.context_processors import local_ip
 

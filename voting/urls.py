@@ -28,6 +28,7 @@ urlpatterns = [
     path('committee/presence/<int:voter_id>/mark/', views.mark_present, name='mark_present'),
     path('committee/token/<int:voter_id>/distribute/', views.distribute_token, name='distribute_token'),
     path('committee/token/<int:token_id>/view/', views.view_single_token, name='view_single_token'),
+    path('committee/token/<int:token_id>/cancel-distribution/', views.cancel_token_distribution, name='cancel_token_distribution'),
     path('committee/voter/<int:voter_id>/deregister/', views.deregister_voter, name='deregister_voter'),
     path('committee/voter/<int:voter_id>/reset/', views.reset_voter_status, name='reset_voter_status'),
     path('committee/voter/<int:voter_id>/super-deregister/', views.super_admin_deregister_voter, name='super_admin_deregister'),

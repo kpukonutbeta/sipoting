@@ -346,11 +346,65 @@
                 </div>
             </div>
 
+            <!-- Token Search Box -->
+            <form method="GET" class="search-container" id="token-pool-search-container" style="margin-bottom: 1.5rem;">
+                <input type="hidden" name="tab" value="token_pool">
+                <div class="spinner-container">
+                    <input type="text" name="token_search" class="form-input" placeholder="Cari Kode Token..." value="">
+                    <div class="search-spinner">
+                        <div class="spinner-circle"></div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">🔍 Cari</button>
+                <button type="button" class="btn btn-secondary btn-reset-filter" style="display: none;">Reset</button>
+            </form>
+
+            <!-- Dropdown Filters Row for Token Pool -->
+            <div class="filters-row" style="display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center;">
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 180px;">
+                    <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">Status Distribusi</label>
+                    <select id="filter-token-dist" class="form-input" style="padding: 0.4rem 0.75rem; height: auto;">
+                        <option value="">Semua</option>
+                        <option value="distributed">Sudah Diserahkan</option>
+                        <option value="undistributed">Belum Diserahkan</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 180px;">
+                    <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">Status Penggunaan</label>
+                    <select id="filter-token-used" class="form-input" style="padding: 0.4rem 0.75rem; height: auto;">
+                        <option value="">Semua</option>
+                        <option value="used">Sudah Memilih</option>
+                        <option value="unused">Aktif</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Token Pool Stats Summary -->
+            <div class="stats-summary-grid" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+                <div class="stat-mini-card" style="flex: 1; min-width: 120px; background: rgba(79, 70, 229, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(79, 70, 229, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Tampil</div>
+                    <div id="stat-token-showing" style="font-size: 1.35rem; font-weight: 800; color: #4f46e5;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 120px; background: rgba(245, 158, 11, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Belum Diserahkan</div>
+                    <div id="stat-token-undistributed" style="font-size: 1.35rem; font-weight: 800; color: #f59e0b;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 120px; background: rgba(16, 185, 129, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Sudah Diserahkan</div>
+                    <div id="stat-token-distributed" style="font-size: 1.35rem; font-weight: 800; color: #10b981;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 120px; background: rgba(239, 68, 68, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Sudah Memilih</div>
+                    <div id="stat-token-used" style="font-size: 1.35rem; font-weight: 800; color: #ef4444;">0</div>
+                </div>
+            </div>
+
             <div class="table-container" style="max-height: 400px; overflow-y: auto;">
                 <table>
                     <thead>
                         <tr>
-                            <th>Index</th>
+                            <th style="width: 50px; text-align: center;">No</th>
                             <th>Kode Token</th>
                             <th>Status Distribusi</th>
                             <th>Status Penggunaan</th>
@@ -359,8 +413,11 @@
                     </thead>
                     <tbody>
                         {% for token in token_pool %}
-                            <tr>
-                                <td style="font-weight: 600;">{{ forloop.counter }}</td>
+                            <tr class="token-row" 
+                                data-code="{{ token.code }}"
+                                data-dist="{% if token.is_distributed %}distributed{% else %}undistributed{% endif %}"
+                                data-used="{% if token.is_used %}used{% else %}unused{% endif %}">
+                                <td class="token-index" style="text-align: center; font-weight: bold; color: var(--text-muted);">{{ forloop.counter }}</td>
                                 <td style="font-family: monospace; font-weight: 700; font-size: 1.1rem;">{{ token.code|slice:":3" }}...</td>
                                 <td>
                                     {% if token.is_distributed %}
@@ -376,10 +433,20 @@
                                         <span style="color: var(--color-success); font-weight: 600;">Aktif</span>
                                     {% endif %}
                                 </td>
-                                <td style="text-align: right;">
+                                <td style="text-align: right; display: flex; justify-content: flex-end; gap: 0.35rem; align-items: center;">
                                     <a href="{% url 'view_single_token' token.id %}?back=token_pool" class="btn btn-secondary btn-sm">
                                         🔍 Detail & Cetak
                                     </a>
+                                    {% if token.is_distributed and not token.is_used %}
+                                        {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'token_officer' %}
+                                            <form method="POST" action="{% url 'cancel_token_distribution' token.id %}" style="margin: 0; display: inline;">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Apakah Anda yakin ingin membatalkan status penyerahan token ini?');" style="background-color: var(--color-danger); border-color: var(--color-danger); color: white; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                                    ↩️ Batal Serahkan
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    {% endif %}
                                 </td>
                             </tr>
                         {% empty %}
@@ -415,10 +482,58 @@
                 <button type="button" class="btn btn-secondary btn-reset-filter" style="display: none;">Reset</button>
             </form>
 
+            <!-- Dropdown Filters Row for Presence -->
+            <div class="filters-row" style="display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center;">
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 140px;">
+                    <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">Jenis Kelamin</label>
+                    <select id="filter-presence-gender" class="form-input" style="padding: 0.4rem 0.75rem; height: auto;">
+                        <option value="">Semua</option>
+                        <option value="L">Laki-Laki</option>
+                        <option value="P">Perempuan</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 180px;">
+                    <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">Status Kehadiran</label>
+                    <select id="filter-presence-status" class="form-input" style="padding: 0.4rem 0.75rem; height: auto;">
+                        <option value="">Semua</option>
+                        <option value="registered">Terdaftar (Belum Hadir)</option>
+                        <option value="present">Hadir di TPS (Menunggu)</option>
+                        <option value="token_given">Sudah Diberi Token</option>
+                        <option value="voted">Selesai Memilih</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Presence Stats Summary -->
+            <div class="stats-summary-grid" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+                <div class="stat-mini-card" style="flex: 1; min-width: 110px; background: rgba(79, 70, 229, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(79, 70, 229, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Tampil</div>
+                    <div id="stat-presence-showing" style="font-size: 1.35rem; font-weight: 800; color: #4f46e5;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 110px; background: rgba(100, 116, 139, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(100, 116, 139, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Belum Hadir</div>
+                    <div id="stat-presence-registered" style="font-size: 1.35rem; font-weight: 800; color: var(--text-secondary);">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 110px; background: rgba(245, 158, 11, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Menunggu</div>
+                    <div id="stat-presence-present" style="font-size: 1.35rem; font-weight: 800; color: #f59e0b;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 110px; background: rgba(16, 185, 129, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Diberi Token</div>
+                    <div id="stat-presence-token-given" style="font-size: 1.35rem; font-weight: 800; color: #10b981;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 110px; background: rgba(239, 68, 68, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Selesai</div>
+                    <div id="stat-presence-voted" style="font-size: 1.35rem; font-weight: 800; color: #ef4444;">0</div>
+                </div>
+            </div>
+
             <div class="table-container">
                 <table>
                     <thead>
                         <tr>
+                            <th style="width: 50px; text-align: center;">No</th>
                             <th>NISN/NIK</th>
                             <th>Nama Pemilih</th>
                             <th>Status Kehadiran</th>
@@ -427,7 +542,10 @@
                     </thead>
                     <tbody>
                         {% for voter in voters_list %}
-                            <tr>
+                            <tr class="presence-row"
+                                data-gender="{{ voter.voter.jenis_kelamin|default:'' }}"
+                                data-presence="{{ voter.status_pemilih }}">
+                                <td class="presence-index" style="text-align: center; font-weight: bold; color: var(--text-muted);">{{ forloop.counter }}</td>
                                 <td style="font-family: monospace; font-weight: 600;">{{ voter.voter.nomor_identitas|default:"-" }}</td>
                                 <td>
                                     <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
@@ -457,7 +575,7 @@
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">
                                     Tidak ada data pemilih aktif untuk kehadiran.
                                 </td>
                             </tr>
@@ -471,15 +589,62 @@
         <!-- TAB 2: PEMBAGIAN TOKEN -->
         {% if active_tab == 'token' and session.status == 'voting' %}
         <div class="card">
-            <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem;">Antrean Pembagian Token Pemilih</h3>
-            <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
-                Daftar pemilih yang sudah hadir di TPS dan siap menerima token fisik untuk mencoblos.
-            </p>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <h3 style="font-size: 1.25rem; font-weight: 700; margin: 0;">Antrean Pembagian Token Pemilih</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.25rem;">
+                        Daftar pemilih yang sudah hadir di TPS dan siap menerima token fisik untuk mencoblos.
+                    </p>
+                </div>
+                <div>
+                    {% if user.is_superuser or user.role == 'admin' or user.role == 'committee' or user.role == 'token_officer' %}
+                        <a href="{% url 'print_all_tokens' %}?active_only=true" class="btn btn-secondary btn-sm" target="_blank">🖨️ Cetak Semua Token Aktif</a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Search Form for Token Queue -->
+            <form method="GET" class="search-container" style="margin-bottom: 1.5rem;">
+                <input type="hidden" name="tab" value="token">
+                <div class="spinner-container">
+                    <input type="text" name="voter_search" class="form-input" placeholder="Cari NIK atau Nama Pemilih..." value="">
+                    <div class="search-spinner">
+                        <div class="spinner-circle"></div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">🔍 Cari</button>
+                <button type="button" class="btn btn-secondary btn-reset-filter" style="display: none;">Reset</button>
+            </form>
+
+            <!-- Dropdown Filters Row for Token Queue -->
+            <div class="filters-row" style="display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center;">
+                <div style="display: flex; flex-direction: column; gap: 0.25rem; min-width: 140px;">
+                    <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">Jenis Kelamin</label>
+                    <select id="filter-queue-gender" class="form-input" style="padding: 0.4rem 0.75rem; height: auto;">
+                        <option value="">Semua</option>
+                        <option value="L">Laki-Laki</option>
+                        <option value="P">Perempuan</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Token Queue Stats Summary -->
+            <div class="stats-summary-grid" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+                <div class="stat-mini-card" style="flex: 1; min-width: 150px; background: rgba(79, 70, 229, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(79, 70, 229, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Tampil</div>
+                    <div id="stat-queue-showing" style="font-size: 1.35rem; font-weight: 800; color: #4f46e5;">0</div>
+                </div>
+                <div class="stat-mini-card" style="flex: 1; min-width: 150px; background: rgba(245, 158, 11, 0.05); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.1); text-align: center;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 0.25rem;">Total Antrean</div>
+                    <div id="stat-queue-total" style="font-size: 1.35rem; font-weight: 800; color: #f59e0b;">0</div>
+                </div>
+            </div>
 
             <div class="table-container">
                 <table>
                     <thead>
                         <tr>
+                            <th style="width: 50px; text-align: center;">No</th>
                             <th>Nama Pemilih</th>
                             <th>NIK</th>
                             <th>Status</th>
@@ -488,7 +653,8 @@
                     </thead>
                     <tbody id="token-distribution-queue-body">
                         {% for voter in present_voters %}
-                             <tr>
+                             <tr class="queue-row" data-gender="{{ voter.voter.jenis_kelamin|default:'' }}">
+                                 <td class="queue-index" style="text-align: center; font-weight: bold; color: var(--text-muted);">{{ forloop.counter }}</td>
                                  <td>
                                      <div style="font-weight: 600;">{{ voter.voter.nama_lengkap }}</div>
                                      <div style="font-size: 0.8rem; color: var(--text-muted);">{{ voter.voter.get_jenis_kelamin_display|default:"-" }} | {{ voter.deskripsi|default:"-" }}</div>
@@ -509,7 +675,7 @@
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">
                                     Saat ini tidak ada pemilih dalam antrean.
                                 </td>
                             </tr>
@@ -836,9 +1002,9 @@ function toggleExcluded(voterId, isChecked) {
     });
 }
 
-// Client-side real-time persistent DPT filtering
+// Client-side real-time persistent DPT and Token filtering
 document.addEventListener('DOMContentLoaded', () => {
-    const searchInputs = document.querySelectorAll('input[name="voter_search"]');
+    const searchInputs = document.querySelectorAll('input[name="voter_search"], input[name="token_search"]');
     const forms = document.querySelectorAll('.search-container');
     
     // Prevent form submission to avoid reload
@@ -848,134 +1014,291 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Function to filter table rows
+    // Generalized Function to filter table rows and calculate stats dynamically
     function applyFilter() {
-        const searchInput = document.querySelector('input[name="voter_search"]');
-        const query = searchInput ? (searchInput.value || '').toLowerCase().trim() : '';
-        
+        // --- 1. DPT FILTERING & STATS ---
+        const dptSearch = document.querySelector('form[action=""] input[name="voter_search"], form:not([action]) input[name="voter_search"]');
         const filterGender = document.getElementById('filter-gender');
-        const gender = filterGender ? filterGender.value : '';
-        
         const filterFace = document.getElementById('filter-face');
-        const face = filterFace ? filterFace.value : '';
-        
         const filterExcluded = document.getElementById('filter-excluded');
-        const excluded = filterExcluded ? filterExcluded.value : '';
         
-        // Show/hide reset buttons based on current filters
-        const resetBtns = document.querySelectorAll('.btn-reset-filter');
-        resetBtns.forEach(btn => {
-            btn.style.display = (query || gender || face || excluded) ? 'inline-block' : 'none';
-        });
+        // Find if voters tab form is currently visible/active
+        const isVotersTab = dptSearch && dptSearch.closest('form').querySelector('input[value="voters"]');
+        if (isVotersTab) {
+            const query = (dptSearch.value || '').toLowerCase().trim();
+            const gender = filterGender ? filterGender.value : '';
+            const face = filterFace ? filterFace.value : '';
+            const excluded = filterExcluded ? filterExcluded.value : '';
 
-        // Find all tables that have voter rows
-        const tables = document.querySelectorAll('.table-container table');
-        
-        let totalShowing = 0;
-        let totalUnregistered = 0;
-        let totalRegistered = 0;
-        let totalExcluded = 0;
+            // Update reset button
+            const resetBtns = dptSearch.closest('form').querySelectorAll('.btn-reset-filter');
+            resetBtns.forEach(btn => {
+                btn.style.display = (query || gender || face || excluded) ? 'inline-block' : 'none';
+            });
 
-        tables.forEach(table => {
-            const tbody = table.querySelector('tbody');
-            if (!tbody) return;
-            
-            // Remove old empty state row if present
-            const oldEmpty = tbody.querySelector('.js-empty-state-row');
-            if (oldEmpty) {
-                oldEmpty.remove();
-            }
-
-            const rows = tbody.querySelectorAll('tr');
+            const rows = document.querySelectorAll('.voter-row');
             let visibleCount = 0;
-            let totalVoters = 0;
-            
+            let totalUnregistered = 0;
+            let totalRegistered = 0;
+            let totalExcluded = 0;
+
             rows.forEach(row => {
-                // Ignore any special rows (like headers or empty state placeholders)
-                if (row.cells.length === 1 && row.querySelector('td').getAttribute('colspan')) {
-                    return;
-                }
-                
-                totalVoters++;
-                
-                // Get data attributes for filters
                 const rowGender = row.getAttribute('data-gender') || '';
                 const rowFace = row.getAttribute('data-face') || '';
                 const rowExcluded = row.getAttribute('data-excluded') || '';
                 const text = row.innerText.toLowerCase();
-                
-                // Check matches
+
                 const queryMatch = !query || text.includes(query);
                 const genderMatch = !gender || rowGender === gender;
                 const faceMatch = !face || rowFace === face;
                 const excludedMatch = !excluded || rowExcluded === excluded;
-                
+
                 if (queryMatch && genderMatch && faceMatch && excludedMatch) {
                     row.style.display = '';
                     visibleCount++;
-                    
-                    // Increment showing stats
-                    totalShowing++;
-                    if (rowFace === 'registered') {
-                        totalRegistered++;
-                    } else if (rowFace === 'unregistered') {
-                        totalUnregistered++;
-                    }
-                    if (rowExcluded === 'true') {
-                        totalExcluded++;
-                    }
+                    if (rowFace === 'registered') totalRegistered++;
+                    else if (rowFace === 'unregistered') totalUnregistered++;
+                    if (rowExcluded === 'true') totalExcluded++;
                 } else {
                     row.style.display = 'none';
                 }
             });
 
-            // Update visible index numbering for table rows dynamically
-            let visibleIndex = 1;
+            // Update row indexes
+            let idx = 1;
             rows.forEach(row => {
-                if (row.cells.length === 1 && row.querySelector('td').getAttribute('colspan')) {
-                    return;
-                }
                 if (row.style.display !== 'none') {
-                    const indexCell = row.querySelector('.voter-index');
-                    if (indexCell) {
-                        indexCell.innerText = visibleIndex++;
-                    }
+                    const idxCell = row.querySelector('.voter-index');
+                    if (idxCell) idxCell.innerText = idx++;
                 }
             });
 
-            // Handle empty state row dynamically
-            if (visibleCount === 0 && totalVoters > 0) {
-                const emptyRow = document.createElement('tr');
-                emptyRow.className = 'js-empty-state-row';
-                const td = document.createElement('td');
-                td.colSpan = 10; // cover all potential columns
-                td.style.textAlign = 'center';
-                td.style.color = 'var(--text-muted)';
-                td.style.padding = '2rem';
-                td.innerText = 'Tidak ada data pemilih ditemukan.';
-                emptyRow.appendChild(td);
-                tbody.appendChild(emptyRow);
+            // Update stats
+            const showingEl = document.getElementById('stat-showing-count');
+            const unregisteredEl = document.getElementById('stat-unregistered-count');
+            const registeredEl = document.getElementById('stat-registered-count');
+            const excludedEl = document.getElementById('stat-excluded-count');
+
+            if (showingEl) showingEl.innerText = visibleCount;
+            if (unregisteredEl) unregisteredEl.innerText = totalUnregistered;
+            if (registeredEl) registeredEl.innerText = totalRegistered;
+            if (excludedEl) excludedEl.innerText = totalExcluded;
+        }
+
+        // --- 2. TOKEN POOL FILTERING & STATS ---
+        const tokenSearch = document.querySelector('input[name="token_search"]');
+        const filterTokenDist = document.getElementById('filter-token-dist');
+        const filterTokenUsed = document.getElementById('filter-token-used');
+
+        if (tokenSearch || filterTokenDist || filterTokenUsed) {
+            const query = tokenSearch ? (tokenSearch.value || '').toLowerCase().trim() : '';
+            const dist = filterTokenDist ? filterTokenDist.value : '';
+            const used = filterTokenUsed ? filterTokenUsed.value : '';
+
+            // Update reset button
+            if (tokenSearch) {
+                const resetBtns = tokenSearch.closest('form').querySelectorAll('.btn-reset-filter');
+                resetBtns.forEach(btn => {
+                    btn.style.display = (query || dist || used) ? 'inline-block' : 'none';
+                });
             }
-        });
 
-        // Update stats DOM
-        const showingEl = document.getElementById('stat-showing-count');
-        const unregisteredEl = document.getElementById('stat-unregistered-count');
-        const registeredEl = document.getElementById('stat-registered-count');
-        const excludedEl = document.getElementById('stat-excluded-count');
+            const rows = document.querySelectorAll('.token-row');
+            let visibleCount = 0;
+            let totalUndistributed = 0;
+            let totalDistributed = 0;
+            let totalUsed = 0;
 
-        if (showingEl) showingEl.innerText = totalShowing;
-        if (unregisteredEl) unregisteredEl.innerText = totalUnregistered;
-        if (registeredEl) registeredEl.innerText = totalRegistered;
-        if (excludedEl) excludedEl.innerText = totalExcluded;
+            rows.forEach(row => {
+                const rowCode = (row.getAttribute('data-code') || '').toLowerCase();
+                const rowDist = row.getAttribute('data-dist') || '';
+                const rowUsed = row.getAttribute('data-used') || '';
+
+                const queryMatch = !query || rowCode.includes(query);
+                const distMatch = !dist || rowDist === dist;
+                const usedMatch = !used || rowUsed === used;
+
+                if (queryMatch && distMatch && usedMatch) {
+                    row.style.display = '';
+                    visibleCount++;
+                    if (rowDist === 'distributed') totalDistributed++;
+                    else if (rowDist === 'undistributed') totalUndistributed++;
+                    if (rowUsed === 'used') totalUsed++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            // Update row indexes
+            let idx = 1;
+            rows.forEach(row => {
+                if (row.style.display !== 'none') {
+                    const idxCell = row.querySelector('.token-index');
+                    if (idxCell) idxCell.innerText = idx++;
+                }
+            });
+
+            // Update stats
+            const showingEl = document.getElementById('stat-token-showing');
+            const undistEl = document.getElementById('stat-token-undistributed');
+            const distEl = document.getElementById('stat-token-distributed');
+            const usedEl = document.getElementById('stat-token-used');
+
+            if (showingEl) showingEl.innerText = visibleCount;
+            if (undistEl) undistEl.innerText = totalUndistributed;
+            if (distEl) distEl.innerText = totalDistributed;
+            if (usedEl) usedEl.innerText = totalUsed;
+        }
+
+        // --- 3. PRESENCE FILTERING & STATS ---
+        const presenceSearch = document.querySelector('form[method="GET"] input[name="voter_search"]');
+        const filterPresenceGender = document.getElementById('filter-presence-gender');
+        const filterPresenceStatus = document.getElementById('filter-presence-status');
+
+        const isPresenceTab = presenceSearch && presenceSearch.closest('form').querySelector('input[name="tab"]').value === 'presence';
+
+        if (isPresenceTab && (filterPresenceGender || filterPresenceStatus)) {
+            const query = (presenceSearch.value || '').toLowerCase().trim();
+            const gender = filterPresenceGender ? filterPresenceGender.value : '';
+            const status = filterPresenceStatus ? filterPresenceStatus.value : '';
+
+            // Update reset button
+            const resetBtns = presenceSearch.closest('form').querySelectorAll('.btn-reset-filter');
+            resetBtns.forEach(btn => {
+                btn.style.display = (query || gender || status) ? 'inline-block' : 'none';
+            });
+
+            const rows = document.querySelectorAll('.presence-row');
+            let visibleCount = 0;
+            let totalRegistered = 0;
+            let totalPresent = 0;
+            let totalTokenGiven = 0;
+            let totalVoted = 0;
+
+            rows.forEach(row => {
+                const rowGender = row.getAttribute('data-gender') || '';
+                const rowPresence = row.getAttribute('data-presence') || '';
+                const text = row.innerText.toLowerCase();
+
+                const queryMatch = !query || text.includes(query);
+                const genderMatch = !gender || rowGender === gender;
+                const statusMatch = !status || rowPresence === status;
+
+                if (queryMatch && genderMatch && statusMatch) {
+                    row.style.display = '';
+                    visibleCount++;
+                    if (rowPresence === 'registered') totalRegistered++;
+                    else if (rowPresence === 'present') totalPresent++;
+                    else if (rowPresence === 'token_given') totalTokenGiven++;
+                    else if (rowPresence === 'voted') totalVoted++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            // Update row indexes
+            let idx = 1;
+            rows.forEach(row => {
+                if (row.style.display !== 'none') {
+                    const idxCell = row.querySelector('.presence-index');
+                    if (idxCell) idxCell.innerText = idx++;
+                }
+            });
+
+            // Update stats
+            const showingEl = document.getElementById('stat-presence-showing');
+            const regEl = document.getElementById('stat-presence-registered');
+            const presEl = document.getElementById('stat-presence-present');
+            const tokenEl = document.getElementById('stat-presence-token-given');
+            const voteEl = document.getElementById('stat-presence-voted');
+
+            if (showingEl) showingEl.innerText = visibleCount;
+            if (regEl) regEl.innerText = totalRegistered;
+            if (presEl) presEl.innerText = totalPresent;
+            if (tokenEl) tokenEl.innerText = totalTokenGiven;
+            if (voteEl) voteEl.innerText = totalVoted;
+        }
+
+        // --- 4. TOKEN QUEUE (PEMBAGIAN TOKEN) FILTERING & STATS ---
+        const queueSearch = document.querySelector('form[method="GET"] input[name="voter_search"]');
+        const filterQueueGender = document.getElementById('filter-queue-gender');
+        
+        const isQueueTab = queueSearch && queueSearch.closest('form').querySelector('input[name="tab"]').value === 'token';
+
+        if (isQueueTab) {
+            const query = (queueSearch.value || '').toLowerCase().trim();
+            const gender = filterQueueGender ? filterQueueGender.value : '';
+
+            // Update reset button
+            const resetBtns = queueSearch.closest('form').querySelectorAll('.btn-reset-filter');
+            resetBtns.forEach(btn => {
+                btn.style.display = (query || gender) ? 'inline-block' : 'none';
+            });
+
+            const rows = document.querySelectorAll('.queue-row');
+            let visibleCount = 0;
+            let totalQueue = 0;
+
+            rows.forEach(row => {
+                const rowGender = row.getAttribute('data-gender') || '';
+                const text = row.innerText.toLowerCase();
+
+                const queryMatch = !query || text.includes(query);
+                const genderMatch = !gender || rowGender === gender;
+
+                totalQueue++;
+
+                if (queryMatch && genderMatch) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            // Update row indexes
+            let idx = 1;
+            rows.forEach(row => {
+                if (row.style.display !== 'none') {
+                    const idxCell = row.querySelector('.queue-index');
+                    if (idxCell) idxCell.innerText = idx++;
+                }
+            });
+
+            // Update stats
+            const showingEl = document.getElementById('stat-queue-showing');
+            const totalEl = document.getElementById('stat-queue-total');
+
+            if (showingEl) showingEl.innerText = visibleCount;
+            if (totalEl) totalEl.innerText = totalQueue;
+        }
     }
 
-    // Load query from localStorage
-    const savedQuery = localStorage.getItem('dpt_filter_query') || '';
-    if (savedQuery) {
-        searchInputs.forEach(input => {
-            input.value = savedQuery;
-        });
+    // Expose applyFilter to window so dynamic templates can run it
+    window.applyFilter = applyFilter;
+
+    // Load query from localStorage based on active form
+    const dptForm = document.querySelector('form[method="GET"] input[value="voters"]');
+    const tokenPoolForm = document.querySelector('form[method="GET"] input[value="token_pool"]');
+    const presenceForm = document.querySelector('form[method="GET"] input[value="presence"]');
+    const queueForm = document.querySelector('form[method="GET"] input[value="token"]');
+
+    if (dptForm) {
+        const queryInput = dptForm.closest('form').querySelector('input[name="voter_search"]');
+        const savedQuery = localStorage.getItem('dpt_filter_query') || '';
+        if (queryInput && savedQuery) queryInput.value = savedQuery;
+    } else if (tokenPoolForm) {
+        const queryInput = tokenPoolForm.closest('form').querySelector('input[name="token_search"]');
+        const savedQuery = localStorage.getItem('token_pool_filter_query') || '';
+        if (queryInput && savedQuery) queryInput.value = savedQuery;
+    } else if (presenceForm) {
+        const queryInput = presenceForm.closest('form').querySelector('input[name="voter_search"]');
+        const savedQuery = localStorage.getItem('presence_filter_query') || '';
+        if (queryInput && savedQuery) queryInput.value = savedQuery;
+    } else if (queueForm) {
+        const queryInput = queueForm.closest('form').querySelector('input[name="voter_search"]');
+        const savedQuery = localStorage.getItem('queue_filter_query') || '';
+        if (queryInput && savedQuery) queryInput.value = savedQuery;
     }
     
     // Call initial filter to populate stats on page load
@@ -985,10 +1308,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const filterGender = document.getElementById('filter-gender');
     const filterFace = document.getElementById('filter-face');
     const filterExcluded = document.getElementById('filter-excluded');
-
     if (filterGender) filterGender.addEventListener('change', applyFilter);
     if (filterFace) filterFace.addEventListener('change', applyFilter);
     if (filterExcluded) filterExcluded.addEventListener('change', applyFilter);
+
+    const filterTokenDist = document.getElementById('filter-token-dist');
+    const filterTokenUsed = document.getElementById('filter-token-used');
+    if (filterTokenDist) filterTokenDist.addEventListener('change', applyFilter);
+    if (filterTokenUsed) filterTokenUsed.addEventListener('change', applyFilter);
+
+    const filterPresenceGender = document.getElementById('filter-presence-gender');
+    const filterPresenceStatus = document.getElementById('filter-presence-status');
+    if (filterPresenceGender) filterPresenceGender.addEventListener('change', applyFilter);
+    if (filterPresenceStatus) filterPresenceStatus.addEventListener('change', applyFilter);
+
+    const filterQueueGender = document.getElementById('filter-queue-gender');
+    if (filterQueueGender) filterQueueGender.addEventListener('change', applyFilter);
 
     let filterTimeout = null;
 
@@ -996,14 +1331,19 @@ document.addEventListener('DOMContentLoaded', () => {
     searchInputs.forEach(input => {
         input.addEventListener('input', (e) => {
             const query = e.target.value;
-            localStorage.setItem('dpt_filter_query', query);
-            
-            // Sync all search inputs on the page
-            searchInputs.forEach(otherInput => {
-                if (otherInput !== input) {
-                    otherInput.value = query;
-                }
-            });
+            const form = input.closest('form');
+            const tabVal = form ? (form.querySelector('input[name="tab"]') ? form.querySelector('input[name="tab"]').value : '') : '';
+
+            // Store query in the corresponding tab localStorage key
+            if (tabVal === 'voters') {
+                localStorage.setItem('dpt_filter_query', query);
+            } else if (tabVal === 'token_pool') {
+                localStorage.setItem('token_pool_filter_query', query);
+            } else if (tabVal === 'presence') {
+                localStorage.setItem('presence_filter_query', query);
+            } else if (tabVal === 'token') {
+                localStorage.setItem('queue_filter_query', query);
+            }
             
             // Show spinners to indicate filtering process
             document.querySelectorAll('.search-spinner').forEach(spinner => {
@@ -1034,13 +1374,23 @@ document.addEventListener('DOMContentLoaded', () => {
             if (filterTimeout) {
                 clearTimeout(filterTimeout);
             }
-            localStorage.removeItem('dpt_filter_query');
-            searchInputs.forEach(input => {
-                input.value = '';
-            });
+            
+            // Clear inputs and dropdowns
+            searchInputs.forEach(input => { input.value = ''; });
             if (filterGender) filterGender.value = '';
             if (filterFace) filterFace.value = '';
             if (filterExcluded) filterExcluded.value = '';
+            if (filterTokenDist) filterTokenDist.value = '';
+            if (filterTokenUsed) filterTokenUsed.value = '';
+            if (filterPresenceGender) filterPresenceGender.value = '';
+            if (filterPresenceStatus) filterPresenceStatus.value = '';
+            if (filterQueueGender) filterQueueGender.value = '';
+
+            // Clear localStorage values
+            localStorage.removeItem('dpt_filter_query');
+            localStorage.removeItem('token_pool_filter_query');
+            localStorage.removeItem('presence_filter_query');
+            localStorage.removeItem('queue_filter_query');
             
             document.querySelectorAll('.search-spinner').forEach(spinner => {
                 spinner.style.display = 'none';
@@ -1065,19 +1415,23 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (data.present_voters.length === 0) {
                             tbody.innerHTML = `
                                 <tr>
-                                    <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                    <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">
                                         Saat ini tidak ada pemilih dalam antrean.
                                     </td>
                                 </tr>
                             `;
+                            // Trigger applyFilter to update dynamic stats
+                            if (window.applyFilter) window.applyFilter();
                             return;
                         }
                         
                         let html = '';
                         data.present_voters.forEach(v => {
                             let url = "{% url 'distribute_token' 0 %}".replace('0', v.id);
+                            let genderAttr = v.jenis_kelamin === 'Laki-Laki' ? 'L' : (v.jenis_kelamin === 'Perempuan' ? 'P' : '');
                             html += `
-                                 <tr>
+                                 <tr class="queue-row" data-gender="${genderAttr}">
+                                     <td class="queue-index" style="text-align: center; font-weight: bold; color: var(--text-muted);"></td>
                                      <td>
                                          <div style="font-weight: 600;">${v.nama_lengkap}</div>
                                          <div style="font-size: 0.8rem; color: var(--text-muted);">${v.jenis_kelamin} | ${v.deskripsi}</div>
@@ -1095,6 +1449,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             `;
                         });
                         tbody.innerHTML = html;
+                        // Trigger applyFilter to dynamically re-index and filter newly loaded rows
+                        if (window.applyFilter) window.applyFilter();
                     }
                 })
                 .catch(err => console.error("Error polling queue:", err));

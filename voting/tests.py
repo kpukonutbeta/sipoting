@@ -463,3 +463,129 @@ class VoterPresenceSortingTest(TestCase):
         self.assertEqual(data['present_voters'][2]['id'], self.p2.id)
 
 
+class TokenPoolSortingTest(TestCase):
+    def setUp(self):
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Token Pool",
+            status="preparation"
+        )
+        self.user = CustomUser.objects.create_user(
+            username="panitia_token",
+            password="password123",
+            role="committee"
+        )
+        self.t1 = VoteToken.objects.create(election_session=self.session, code="USED1", is_used=True)
+        self.t2 = VoteToken.objects.create(election_session=self.session, code="ACTIVE1", is_used=False)
+        self.t3 = VoteToken.objects.create(election_session=self.session, code="USED2", is_used=True)
+        self.t4 = VoteToken.objects.create(election_session=self.session, code="ACTIVE2", is_used=False)
+
+    def test_token_pool_sorting_used_last(self):
+        self.client.login(username="panitia_token", password="password123")
+        response = self.client.get("/committee/?tab=token_pool")
+        self.assertEqual(response.status_code, 200)
+        
+        token_list = list(response.context['token_pool'])
+        self.assertFalse(token_list[0].is_used)
+        self.assertFalse(token_list[1].is_used)
+        self.assertTrue(token_list[2].is_used)
+        self.assertTrue(token_list[3].is_used)
+        
+        self.assertEqual(token_list[0].id, self.t2.id)
+        self.assertEqual(token_list[1].id, self.t4.id)
+        self.assertEqual(token_list[2].id, self.t1.id)
+        self.assertEqual(token_list[3].id, self.t3.id)
+
+
+class PrintActiveTokensOnlyTest(TestCase):
+    def setUp(self):
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Print Active Test",
+            status="voting"
+        )
+        self.user = CustomUser.objects.create_user(
+            username="panitia_print",
+            password="password123",
+            role="committee"
+        )
+        self.t1 = VoteToken.objects.create(election_session=self.session, code="T1", is_used=True)
+        self.t2 = VoteToken.objects.create(election_session=self.session, code="T2", is_used=False)
+        self.t3 = VoteToken.objects.create(election_session=self.session, code="T3", is_used=True)
+        self.t4 = VoteToken.objects.create(election_session=self.session, code="T4", is_used=False)
+
+    def test_print_all_tokens_active_only(self):
+        self.client.login(username="panitia_print", password="password123")
+        
+        response = self.client.get("/committee/session/print-tokens/")
+        self.assertEqual(response.status_code, 200)
+        chunks = response.context['token_chunks']
+        all_tokens = [tok for chunk in chunks for tok in chunk]
+        self.assertEqual(len(all_tokens), 4)
+
+        response_active = self.client.get("/committee/session/print-tokens/?active_only=true")
+        self.assertEqual(response_active.status_code, 200)
+        chunks_active = response_active.context['token_chunks']
+        active_tokens = [tok for chunk in chunks_active for tok in chunk]
+        self.assertEqual(len(active_tokens), 2)
+        self.assertFalse(active_tokens[0].is_used)
+        self.assertFalse(active_tokens[1].is_used)
+
+
+class CancelTokenDistributionTest(TestCase):
+    def setUp(self):
+        self.session = ElectionSession.objects.create(
+            nama="Pemilu Cancel Token Dist",
+            status="voting"
+        )
+        self.authorized_user = CustomUser.objects.create_user(
+            username="panitia_token",
+            password="password123",
+            role="token_officer"
+        )
+        self.unauthorized_user = CustomUser.objects.create_user(
+            username="petugas_bilik",
+            password="password123",
+            role="booth_user"
+        )
+        from django.utils import timezone
+        self.token = VoteToken.objects.create(
+            election_session=self.session,
+            code="ABCDE",
+            is_distributed=True,
+            distributed_at=timezone.now(),
+            is_used=False
+        )
+        self.used_token = VoteToken.objects.create(
+            election_session=self.session,
+            code="VWXYZ",
+            is_distributed=True,
+            distributed_at=timezone.now(),
+            is_used=True
+        )
+
+    def test_unauthorized_user_cannot_cancel(self):
+        self.client.login(username="petugas_bilik", password="password123")
+        response = self.client.post(f"/committee/token/{self.token.id}/cancel-distribution/")
+        self.assertEqual(response.status_code, 403)
+        self.token.refresh_from_db()
+        self.assertTrue(self.token.is_distributed)
+        self.assertIsNotNone(self.token.distributed_at)
+
+    def test_authorized_user_can_cancel_undistributed_unused(self):
+        self.client.login(username="panitia_token", password="password123")
+        response = self.client.post(f"/committee/token/{self.token.id}/cancel-distribution/")
+        self.assertRedirects(response, "/committee/?tab=token_pool")
+        self.token.refresh_from_db()
+        self.assertFalse(self.token.is_distributed)
+        self.assertIsNone(self.token.distributed_at)
+
+    def test_authorized_user_cannot_cancel_used_token(self):
+        self.client.login(username="panitia_token", password="password123")
+        response = self.client.post(f"/committee/token/{self.used_token.id}/cancel-distribution/")
+        self.assertRedirects(response, "/committee/?tab=token_pool")
+        self.used_token.refresh_from_db()
+        self.assertTrue(self.used_token.is_distributed)
+
+
+
+
+

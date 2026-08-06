@@ -362,7 +362,7 @@ def committee_dashboard(request):
             winner = top_candidates[0]
 
     # 5. Token Pool List for Monitoring
-    token_pool = VoteToken.objects.filter(election_session=session)
+    token_pool = VoteToken.objects.filter(election_session=session).order_by('is_used', 'id')
     
     votes = None
     if session.status in ['published', 'closed']:
@@ -531,6 +531,21 @@ def distribute_token(request, voter_id):
         
     tokens = VoteToken.objects.filter(election_session=session, is_distributed=False)
     return render(request, 'voting/distribute_token.html', {'voter': voter, 'tokens': tokens})
+
+
+@login_required
+@role_required(['committee', 'admin', 'token_officer'])
+def cancel_token_distribution(request, token_id):
+    if request.method == 'POST':
+        token = get_object_or_404(VoteToken, id=token_id)
+        if token.is_distributed and not token.is_used:
+            token.is_distributed = False
+            token.distributed_at = None
+            token.save()
+            messages.success(request, f"Status penyerahan token {token.code} berhasil dibatalkan.")
+        else:
+            messages.error(request, "Token belum diserahkan atau sudah digunakan untuk memilih.")
+    return redirect('/committee/?tab=token_pool')
 
 
 @login_required
@@ -862,13 +877,20 @@ def print_all_tokens(request):
         messages.error(request, "Tidak ada masa pemilihan aktif.")
         return redirect('committee_dashboard')
         
-    tokens = list(VoteToken.objects.filter(election_session=session).order_by('id'))
+    active_only = request.GET.get('active_only') == 'true'
+    
+    queryset = VoteToken.objects.filter(election_session=session)
+    if active_only:
+        queryset = queryset.filter(is_used=False)
+        
+    tokens = list(queryset.order_by('id'))
     # Chunk the tokens into groups of 4
     token_chunks = [tokens[i:i + 4] for i in range(0, len(tokens), 4)]
     return render(request, 'voting/print_all_tokens.html', {
         'token_chunks': token_chunks,
         'session': session,
-        'has_tokens': len(tokens) > 0
+        'has_tokens': len(tokens) > 0,
+        'active_only': active_only
     })
 
 

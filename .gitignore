@@ -151,3 +151,12 @@ Thumbs.db
 *.jpeg
 *.mp4
 *.gif
+
+# Local SSL certificates, service logs, and database/requirements backups
+*.pem
+*.log
+db.sqlite3.old
+requirements.txt.old
+
+# Allow tracking files in media/photos/
+!/media/photos/**

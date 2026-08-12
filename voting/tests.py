@@ -381,7 +381,7 @@ class SuperAdminDeregisterTest(TestCase):
         self.super_user = CustomUser.objects.create_superuser(
             username="superadmin",
             password="password123",
-            email="super@kpu.go.id"
+            email="super@sipoting.local"
         )
         self.normal_user = CustomUser.objects.create_user(
             username="panitia_biasa",

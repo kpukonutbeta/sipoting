@@ -17,7 +17,7 @@ def seed():
 
     # 1. Buat Masa Pemilihan Aktif (ElectionSession)
     session, session_created = ElectionSession.objects.get_or_create(
-        nama="Pemilihan Raya KPU Konawe Utara 2026",
+        nama="Pemilihan Raya Konawe Utara 2026",
         defaults={
             'status': 'voting',
             'candidate_reg_start': timezone.now() - timedelta(days=2),
@@ -38,9 +38,9 @@ def seed():
     admin_user, created = User.objects.get_or_create(
         username='admin',
         defaults={
-            'email': 'admin@kpu.go.id',
+            'email': 'admin@sipoting.local',
             'role': 'admin',
-            'nama_lengkap': 'Super Admin KPU',
+            'nama_lengkap': 'Super Admin',
             'is_staff': True,
             'is_superuser': True
         }
@@ -53,8 +53,8 @@ def seed():
         print("-> Super Admin 'admin' sudah ada.")
     # 3. Buat Panitia (Committee)
     committee_users = [
-        ('panitia1', 'panitia1@kpu.go.id', 'Budi Santoso (Ketua Panitia)'),
-        ('panitia2', 'panitia2@kpu.go.id', 'Siti Rahma (Ketua Panitia)')
+        ('panitia1', 'panitia1@sipoting.local', 'Budi Santoso (Ketua Panitia)'),
+        ('panitia2', 'panitia2@sipoting.local', 'Siti Rahma (Ketua Panitia)')
     ]
     for username, email, nama in committee_users:
         user, created = User.objects.get_or_create(
@@ -75,8 +75,8 @@ def seed():
 
     # 3b. Buat Petugas Registrasi (Registration Officer)
     reg_users = [
-        ('registrator1', 'registrator1@kpu.go.id', 'Ahmad Dani (Petugas Registrasi)'),
-        ('registrator2', 'registrator2@kpu.go.id', 'Dewi Sartika (Petugas Registrasi)')
+        ('registrator1', 'registrator1@sipoting.local', 'Ahmad Dani (Petugas Registrasi)'),
+        ('registrator2', 'registrator2@sipoting.local', 'Dewi Sartika (Petugas Registrasi)')
     ]
     for username, email, nama in reg_users:
         user, created = User.objects.get_or_create(
@@ -97,8 +97,8 @@ def seed():
 
     # 3c. Buat Petugas Token (Token Officer)
     token_users = [
-        ('token1', 'token1@kpu.go.id', 'Rian Hidayat (Petugas Token)'),
-        ('token2', 'token2@kpu.go.id', 'Lani Amelia (Petugas Token)')
+        ('token1', 'token1@sipoting.local', 'Rian Hidayat (Petugas Token)'),
+        ('token2', 'token2@sipoting.local', 'Lani Amelia (Petugas Token)')
     ]
     for username, email, nama in token_users:
         user, created = User.objects.get_or_create(
@@ -119,8 +119,8 @@ def seed():
 
     # 3d. Buat User Bilik (Booth User)
     booth_users = [
-        ('bilik1', 'bilik1@kpu.go.id', 'Bilik TPS 01 (User Bilik)'),
-        ('bilik2', 'bilik2@kpu.go.id', 'Bilik TPS 02 (User Bilik)')
+        ('bilik1', 'bilik1@sipoting.local', 'Bilik TPS 01 (User Bilik)'),
+        ('bilik2', 'bilik2@sipoting.local', 'Bilik TPS 02 (User Bilik)')
     ]
     for username, email, nama in booth_users:
         user, created = User.objects.get_or_create(

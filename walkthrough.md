@@ -1,4 +1,4 @@
-# Walkthrough: Sivoice (Sistem Pemilihan KPU LUBER JURDIL)
+# Walkthrough: Sivoice (Sistem Pemilihan LUBER JURDIL)
 
 Aplikasi ini telah selesai dikembangkan dan diverifikasi menggunakan **Django 6.0**, **SQLite**, dan **Vanilla CSS**. Seluruh workflow dari login pemilih, registrasi kehadiran TPS, pembuatan token QR, bilik suara elektronik, rekonsiliasi data, hingga real count dan pengumuman pemenang telah berfungsi dengan sempurna.
 
@@ -70,7 +70,7 @@ Untuk mematuhi asas **Rahasia**, sistem **Sivoice** menggunakan struktur databas
 Berikut adalah berkas-berkas utama yang diimplementasikan:
 1. **[settings.py](file:///c:/Users/go/sipoting/sipoting/settings.py)**: Mengatur model user kustom (`voting.CustomUser`), zona waktu lokal `Asia/Jakarta`, serta direktori unggahan foto kandidat/pemilih.
 2. **[urls.py (Project)](file:///c:/Users/go/sipoting/sipoting/urls.py)** & **[urls.py (App)](file:///c:/Users/go/sipoting/voting/urls.py)**: Menghubungkan seluruh routing URL login, registrasi, dashboard panitia, bilik suara, dan hasil real-count.
-3. **[models.py](file:///c:/Users/go/sipoting/voting/models.py)**: Mendefinisikan entitas KPU (`CustomUser`, `CandidateProfile`, `VoterProfile`, `SystemConfig`, `VoteToken`, `AnonymousVote`).
+3. **[models.py](file:///c:/Users/go/sipoting/voting/models.py)**: Mendefinisikan entitas Pemilihan (`CustomUser`, `CandidateProfile`, `VoterProfile`, `SystemConfig`, `VoteToken`, `AnonymousVote`).
 4. **[forms.py](file:///c:/Users/go/sipoting/voting/forms.py)**: Form validasi data profil kandidat, pemilih, serta form pendaftaran oleh panitia yang menguji batasan tanggal pendaftaran aktif.
 5. **[views.py](file:///c:/Users/go/sipoting/voting/views.py)**: Berisi logika alur TPS, pembuatan token QR, token gates, pencatatan suara anonim, dan dashboard monitoring panitia. Ditambahkan juga deteksi parameter `is_scanned` untuk secara pintar menentukan apakah pemilih yang tokennya dibagikan lewat scanner langsung di-redirect ke halaman monitoring (lewati halaman print), sementara pemilihan manual tetap diarahkan ke `token_display.html` untuk dicetak.
 6. **[style.css](file:///c:/Users/go/sipoting/static/css/style.css)**: Desain antarmuka premium dengan tema warna Navy-Indigo modern, glassmorphic cards, responsif tables, animasi mikro, dan format print layout.
@@ -83,7 +83,7 @@ Berikut adalah berkas-berkas utama yang diimplementasikan:
 Berikut adalah urutan tangkapan layar (screenshots) dari alur uji coba yang sukses dijalankan:
 
 ````carousel
-![1. Halaman Beranda KPU Sipoting](C:\Users\go\\.gemini\antigravity-ide\brain\3bffb316-a352-4196-ad16-d1efead77772\homepage_load_1782246483500.png)
+![1. Halaman Beranda Sipoting](C:\Users\go\\.gemini\antigravity-ide\brain\3bffb316-a352-4196-ad16-d1efead77772\homepage_load_1782246483500.png)
 <!-- slide -->
 ![2. Formulir Login Terpadu](C:\Users\go\\.gemini\antigravity-ide\brain\3bffb316-a352-4196-ad16-d1efead77772\login_page_1782246492879.png)
 <!-- slide -->

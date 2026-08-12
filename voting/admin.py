@@ -14,10 +14,10 @@ class CustomUserAdmin(UserAdmin):
     list_display = ('username', 'email', 'nama_lengkap', 'role', 'is_staff', 'is_active')
     list_filter = ('role', 'is_staff', 'is_active')
     fieldsets = UserAdmin.fieldsets + (
-        ('Informasi Tambahan KPU', {'fields': ('role', 'nama_lengkap', 'photo')}),
+        ('Informasi Tambahan', {'fields': ('role', 'nama_lengkap', 'photo')}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ('Informasi Tambahan KPU', {'fields': ('role', 'nama_lengkap', 'photo', 'email')}),
+        ('Informasi Tambahan', {'fields': ('role', 'nama_lengkap', 'photo', 'email')}),
     )
 
 import re

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Sivoice - KPU RI{% endblock %}</title>
+    <title>{% block title %}Sivoice - Sistem Voting Digital, Cepat dan Efisien{% endblock %}</title>
     <!-- Google Font Inter -->
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     {% block extra_head %}{% endblock %}
@@ -14,7 +14,7 @@
     <!-- Header Navbar -->
     <nav class="navbar no-print">
         <a href="{% url 'home' %}" class="nav-brand">
-            🗳️ SIVOICE <span>| KPU LUBERJURDIL</span>
+            🗳️ SIVOICE <span>| LUBER JURDIL</span>
         </a>
         <div class="nav-links">
             <a href="{% url 'home' %}" class="nav-item">Beranda</a>
@@ -64,7 +64,7 @@
 
     <!-- Footer -->
     <footer class="no-print">
-        <p>© 2026 KPU KAB. KONUT. Menyelenggarakan Pemilu LUBER JURDIL secara transparan dan terpercaya.</p>
+        <p>© 2026 PANITIA KAB. KONUT. Menyelenggarakan Pemilihan Raya LUBER JURDIL secara transparan dan terpercaya.</p>
         {% if local_ip %}
         <p class="footer-ip" style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.8; letter-spacing: 0.5px;">IP Lokal: <strong>{{ local_ip }}</strong></p>
         {% endif %}
